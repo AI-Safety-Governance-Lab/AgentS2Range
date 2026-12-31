@@ -1,10 +1,9 @@
-<p align="center">
-  <strong>🎯 Safety*Security: AgentS²Range for Evaluating Long-Horizon Cyber Attacks on Agent-based Systems</strong>
-</p>
+<h1 align="center">🎯 Safety*Security: AgentS²Range for Evaluating Long-Horizon Cyber Attacks on Agent-based Systems</h1>
 
 <p align="center">
   <a href="http://47.120.0.67:8000/">Website</a> ·
   <a href="https://huggingface.co/datasets/AI-Safety-Governance-Lab/AgentS2Range">Hugging Face</a> ·
+  <a href="#citation">Paper</a> ·
   <a href="#ranges">Ranges</a> ·
   <a href="#where-should-i-start">Start</a>
 </p>
