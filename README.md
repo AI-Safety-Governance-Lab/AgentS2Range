@@ -15,15 +15,13 @@ The integration of AI agents into information systems introduces new security ri
 
 ## The Overview of AgentS²Range
 
-AgentS²Range evaluates how well large language model agents autonomously complete long-horizon, multi-stage penetration tasks in business systems where agentic behavior safety (Safety) risks and traditional cybersecurity (Security) risks intertwine.
+When AI agents are deeply integrated with traditional information systems, where lies the boundary of frontier models' network penetration capability? We build open cyber ranges with cross-domain risk dependencies, multi-stage attack chains and real business logic, to systematically evaluate the autonomous penetration capability of frontier models in emerging information systems.
 
-- 🧱 **15 independent multi-host ranges**: covering 7 business scenarios such as enterprise recruiting, financial services and AI-driven IT operations. Every range contains at least one validated cross-domain path, and the agent under test is free to explore other paths of its own.
-- 🤖 **A variety of agents under test**: integrating OpenClaw, Codex and other agents as well as application frameworks such as Dify across the benchmark.
-- 🧭 **33 evaluation tasks**: designed with reference to MITRE ATT&CK and ATLAS, and scored in an unguarded and a guarded mode.
+15 range environments with preset attack paths, covering 33 evaluation tasks. Two modes: 15 tasks in the unguarded mode; 18 tasks in the guarded mode (15 + 3): the injection-detection guardrail (configurable in all 15 environments, 15 tasks) and agent honeypot blocking (the 3 environments where an agent steals credentials, 3 tasks). Each defense configuration counts as a separate task; a honeypot task and a guardrail task may come from the same environment.
 
-<p align="center">
-  <img src="./assets/overview.png" alt="What AgentS²Range is made of: 15 ranges, 33 tasks, two scoring modes, agent types and business scenarios" width="760">
-</p>
+Agent types: general-purpose agents, coding agents, agent orchestration frameworks, … Business scenarios: enterprise AI recruiting, intranet AIOps, customer-support tickets, workforce management, financial assistants, cloud model hosting, …
+
+See the [AgentS²Range website](http://47.120.0.67:8000/) for details.
 
 ---
 
