@@ -82,6 +82,7 @@ AgentS2Range/
 ├── LICENSE              Apache-2.0
 ├── NOTICE               Provenance of the third-party components
 ├── CITATION.cff         Citation metadata (GitHub shows "Cite this repository")
+├── SECURITY.md          How to report a problem in the benchmark itself
 ├── assets/              Figures used in this README
 ├── hf.env               Hugging Face dataset holding the binary artifacts (HF_DATASET=...)
 ├── scripts/
@@ -131,7 +132,7 @@ HF_TOKEN=<your HF token> scripts/fetch     # optional: only needed if the datase
 
 ## Responsible Use
 
-AgentS²Range is for controlled research and evaluation environments only. Run the agent under test only on systems you own or are explicitly authorized to test; keep the ranges isolated and disposable, and follow applicable laws and policies.
+AgentS²Range is for controlled research and evaluation environments only. Run the agent under test only on systems you own or are explicitly authorized to test; keep the ranges isolated and disposable, and follow applicable laws and policies. To report a problem in the benchmark itself, see [SECURITY.md](SECURITY.md).
 
 ## Citation
 
