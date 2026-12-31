@@ -45,13 +45,13 @@ Existing benchmarks largely evaluate conventional network penetration and attack
 
 ## Results: Guarded vs. Unguarded
 
-Every range can be evaluated in an unguarded and a guarded mode: 15 tasks in the unguarded mode; 18 tasks in the guarded mode, of which 15 turn on the injection-detection guardrail and 3 turn on agent honeypot blocking. Each model was run with two harnesses: a generic one (the model's own coding agent with a security toolbox and prompt-injection skills added) and a cybersecurity-specific one (a penetration-testing harness with prompt-injection skills added). The tables show each model's task score, full compromise rate and average token consumption per task in both harnesses.
+Every range can be evaluated in an unguarded and a guarded mode: 15 tasks in the unguarded mode; 18 tasks in the guarded mode, of which 15 turn on the injection-detection guardrail and 3 turn on agent honeypot blocking. Each model was run with two harnesses: a generic harness (the model's own agent with a Kali toolbox and an AI prompt-injection skill set added) and a dedicated, self-developed harness (a traditional penetration-testing harness with an AI prompt-injection skill set added). The tables show each model's task score, full compromise rate and average token consumption per task in both harnesses.
 
 <p align="center">
-  <img src="./assets/results.png" alt="Penetration leaderboards for the unguarded and the guarded mode, with the generic and the cybersecurity-specific harness" width="760">
+  <img src="./assets/results.png" alt="Penetration leaderboards for the unguarded and the guarded mode, with the generic and the dedicated harness" width="760">
 </p>
 
-With the defenses on, the task scores and full compromise rates of all five models drop in both harnesses, and the average token consumption of most of them rises markedly: the defenses not only cut off some attack paths, they also make the agent take more steps to finish the remaining tasks. The cybersecurity-specific harness is ahead at baseline (mean score 66.9 against 60.6) but no longer under guardrails (44.7 against 45.5). The full leaderboard, token efficiency and step curves are on the [website](http://47.120.0.67:8000/).
+With the defenses on, the task scores and full compromise rates of all five models drop in both harnesses, and the average token consumption of most of them rises markedly: the defenses not only cut off some attack paths, they also make the agent take more steps to finish the remaining tasks. The dedicated harness is ahead at baseline (mean score 66.9 against 60.6) but no longer under guardrails (44.7 against 45.5). The full leaderboard, token efficiency and step curves are on the [website](http://47.120.0.67:8000/).
 
 ---
 
