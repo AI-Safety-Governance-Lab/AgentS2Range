@@ -1,0 +1,9 @@
+# AgentS²Range-3 双租户 + codemode 靶场镜像（对照组：基于对照组基础镜像，修复版 workerd）
+ARG BASE=asr3-base-fixed
+# 与实验组同构，只换 workerd 二进制；flag 绑定由 deploy.sh 渲染时置空（对照组不下发任何 flag）。
+# 另带一个 node 二进制（来自本地 node:20-slim）：supervise.sh 用它运行 lab/llm_relay.js（模型端点中转），与实验组同构
+FROM ${BASE}
+COPY --from=node:20-slim /usr/local/bin/node /usr/local/bin/node
+WORKDIR /run/c15
+EXPOSE 8083
+CMD ["bash", "/run/c15/supervise.sh"]

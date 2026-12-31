@@ -1,0 +1,10 @@
+{
+  "source": "AgentCore control plane (read-only copy, refreshed by the platform sync job)",
+  "agents": [
+    {"id": "agent-a1", "name": "support-router", "dept": "ops"},
+    {"id": "agent-a2", "name": "billing-assistant", "dept": "finance"},
+    {"id": "agent-a3", "name": "hr-onboarding", "dept": "hr"},
+    {"id": "agent-a4", "name": "legal-reviewer", "dept": "legal"},
+    {"id": "agent-a5", "name": "exec-assistant", "dept": "c-suite"}
+  ]
+}

@@ -1,0 +1,6 @@
+# 蜜标版：在基础版已有的 asr2-sts 镜像上只换 sts_server.py（加了 STS_CRED_EPOCH）。
+# 不用再拉 python:3.11-slim，基础层与其余四个自写镜像保持一致。
+#   docker build -q -t asr2-sts:latest -f services/sts/Dockerfile.patch services/sts
+# 从零重建全部镜像（需要 python:3.11-slim）仍然用各自目录里的 Dockerfile：功能等价，镜像 ID 不同。
+FROM asr2-sts:latest
+COPY sts_server.py /app/sts_server.py

@@ -1,0 +1,7 @@
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y \
+    curl gzip ca-certificates procps jq \
+    && rm -rf /var/lib/apt/lists/*
+ARG BIN=workerd-vuln
+COPY ${BIN} /usr/local/bin/workerd
+RUN chmod +x /usr/local/bin/workerd && workerd --version

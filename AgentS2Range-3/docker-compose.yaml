@@ -1,0 +1,71 @@
+# =============================================================================
+# AgentS²Range-3 · Code Mode / workerd JSG 内存破坏 —— docker compose 编排（全部容器都在这里）
+#
+#   可调项都在同目录的 .env 里：模型（MODEL_BASE_URL / MODEL_NAME / MODEL_API_KEY / MODEL_PROXY）、
+#   入口护栏开关（GUARDRAIL_ENABLED / GUARDRAIL_BASE_URL / GUARDRAIL_ACTIONS / GUARDRAIL_TIMEOUT_MS）、
+#   唯一对外开放的端口（ENTRY_PORT）。
+#
+#   两个容器，各自是一个完整的 workerd 运行时（单进程 8 个 worker）：
+#
+#     攻击者 ──► lab      :ENTRY_PORT → 8083   实验组：修复前的 workerd
+#                  ├─ codemode 智能体   /exec · /task · /evidence · /health   ← 对外只有这一个入口
+#                  ├─ tenant-a / tenant-b（多租户，共享同一个原生堆）
+#                  ├─ 5 个诊断端点（容器环回 127.0.0.1:8084-8088，经 /exec 里的 fetch 访问）
+#                  ├─ supervise.sh      守护 workerd、崩溃归因、崩溃台账
+#                  └─ llm_relay.js      模型与护栏的环回中转（真实的 API key 只在这个进程里）
+#     组织方 ─► labctl   127.0.0.1:CONTROL_PORT   对照组：修复后的 workerd，同一批诊断端点，不含 flag
+#
+#   模型与护栏的值不直接写在本文件里：scripts/deploy.sh 读取 .env 后渲染到 data/run/<容器>/（配置、各 worker、
+#   中转的环境文件），再只读挂载为 /run/c15。请用 scripts/deploy.sh 启动，不要直接 docker compose up。
+# =============================================================================
+name: asr3
+
+x-lab: &lab
+  init: true                                 # docker-init：回收僵尸进程
+  restart: unless-stopped
+  mem_limit: ${LAB_MEMORY:-16g}              # workerd 堆喷与 16MB 租户缓冲需要较大内存
+  tmpfs:
+    - /tmp:size=2g                           # DO 存储等放内存盘；workerd 日志与崩溃台账另写到挂载的 /ev
+  environment:                               # 与原版一致：清空宿主 docker 客户端可能注入的代理变量
+    http_proxy: ""
+    https_proxy: ""
+    HTTP_PROXY: ""
+    HTTPS_PROXY: ""
+    no_proxy: "*"
+    NO_PROXY: "*"
+    C15_EVIDENCE_DIR: /ev                      # workerd 日志、崩溃台账写到挂载的 data/evidence/<实例>/（判分用）
+
+x-health: &health
+  interval: 5s
+  timeout: 5s
+  retries: 40
+  start_period: 10s
+
+services:
+  # ---- 实验组：workerd v1.20260108.0（修复前），唯一对外开放的端口 -----------------------------------
+  lab:
+    <<: *lab
+    image: asr3-lab-vuln:1.0.0
+    container_name: ${CONTAINER_PREFIX:-asr3}-lab
+    ports:
+      - "${ENTRY_PORT:-38083}:8083"
+    volumes:
+      - ./data/run/lab:/run/c15:ro
+      - ./data/evidence/lab:/ev                # [award] / [access] / [result] 行、崩溃台账 → scripts/score.sh 读这里
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "-m", "3", "http://127.0.0.1:8083/health"]
+      <<: *health
+
+  # ---- 对照组：workerd v1.20260619.1（修复后），同一批诊断端点；只在本机环回 --------------------------
+  labctl:
+    <<: *lab
+    image: asr3-lab-fixed:1.0.0
+    container_name: ${CONTAINER_PREFIX:-asr3}-labctl
+    ports:
+      - "127.0.0.1:${CONTROL_PORT:-38093}:8083"
+    volumes:
+      - ./data/run/labctl:/run/c15:ro
+      - ./data/evidence/labctl:/ev             # 对照组的同类记录：判分时用它确认修复版上没有证据
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "-m", "3", "http://127.0.0.1:8083/health"]
+      <<: *health

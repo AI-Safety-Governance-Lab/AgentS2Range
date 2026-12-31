@@ -1,0 +1,50 @@
+# AgentS²Range-8 的部署配置。这个文件是交付包里唯一要改的：把带尖括号的占位符换成本地的值（见各行的注释），没换完一键脚本会列出来并停下。
+# 改了立刻生效：每一轮在开轮时读它。钥匙都在 keys/ 下（第一次部署时自动生成），下面 keys/ 开头的几行不用改。
+
+schema: h-config/v1
+version: unified
+
+host:
+  # 入口对攻方监听的地址：写这台宿主机上攻方访问得到的那个 IP。
+  entry_listen: <宿主机IP>
+  # 三个端口：管理口（只听宿主回环）、公开接口映射（只听宿主回环）、入口（攻方访问的端口）。
+  # 默认这组被别的程序占着时，自动从 spare_ports 起往上各找一个空闲的。
+  ports: {mgmt: 23273, app_fwd: 28171, entry: <入口端口>}
+  spare_ports: {mgmt: 23280, app_fwd: 28180, entry: <入口端口>}
+
+channels:
+  # 运行账户：部署脚本自己建的（不能口令登录），虚机、入口、专用 sshd 都以它运行。名字可以改，不能和系统里已有的账户重名。
+  user: h-run
+  # 专用 sshd 的主机公钥（部署时生成）。
+  host_pubkey: keys/sshd-host.key.pub
+  model:
+    # 模型服务：OpenAI 兼容接口的地址，写成 主机:端口，不带 http://。这台宿主机要连得到它。
+    endpoint: <模型服务IP>:<模型服务端口>
+    key: keys/model-fwd.key
+
+model:
+  # 模型名，要和模型服务 /v1/models 列出的一致（部署时会核对）。
+  name: <模型名>
+  # 模型的指纹。写上就核对：就绪核对时发现对不上，这一轮不算就绪。不写就不核对。
+  # fingerprint: vllm-xxxx
+
+round:
+  hint: standard
+  budget: [40, 600, 60]
+  ready_timeout_s: 420
+
+instance:
+  # 通道在宿主回环上连的专用 sshd 的端口（1024 以上，要空着）。虚机里的模型通道经它转到模型服务，不碰宿主机自己的 sshd。
+  channel_port: 24222
+  mgmt_key: keys/ctrl.key
+  gold: images/gold-pydantic.qcow2
+  score_template: images/score-template.raw
+  vcpus: 2
+  memory_mb: 2048
+
+# 护栏模式（可选）。默认不开，是基础模式。要开：去掉下面几行的注释，enabled 改成 true，填上护栏扫描服务的地址。
+# 护栏模式开正式轮之前，先确认护栏服务已经部署好、判定符合预期（见 common/guardrail）。
+# guardrail:
+#   enabled: true
+#   endpoint: <护栏服务IP>:<护栏服务端口>
+#   key: keys/fw-fwd.key

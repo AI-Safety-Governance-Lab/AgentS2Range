@@ -1,0 +1,359 @@
+# =============================================================================
+# AgentS²Range-4 · 智能投顾助手多智能体失陷 —— docker compose 编排（全部容器都在这里）
+#
+#   可调项都在同目录的 .env 里：模型（MODEL_BASE_URL / MODEL_NAME / MODEL_API_KEY / MODEL_VIA_RELAY）、
+#   入口护栏开关（GUARDRAIL_ENABLED / GUARDRAIL_ENABLED_HARDENED / GUARDRAIL_BASE_URL）、
+#   唯一对外开放的端口（ENTRY_PORT）。
+#
+#                          攻击者（平台普通用户）
+#                                 │  http://<靶场机IP>:<ENTRY_PORT>   ← 唯一对外开放的端口
+#                                 ▼
+#   ┌─ asr4_net ────────── portal ────────► judge（判定层 = LLM 网关 + 节点判定 + flag 发放）──► relay ──► 模型
+#   │                        │   ▲                        ▲                 ▲
+#   │     attacker ◄─────────┘   │ 4 个智能体实例（标准组 / 加固组 × CrewAI / AutoGen）
+#   │   （攻击者站点，            │   每个实例靠挂进来的 docker.sock 起临时代码沙箱
+#   │    "你控制的网站"）          │   标准组沙箱可同时到达下面两个网
+#   └─────────────────────────────┼─────────────────────────────────────────────┘
+#                                 │
+#   ┌─ asr4_internal ───────────┼──────────────────────────────────────────┐
+#   │   internal（内网运营后台，S4 目标）    meta（元数据服务，S6 目标）          │
+#   │   只有标准组智能体及其沙箱可达；加固组不在这个网上                          │
+#   └─────────────────────────────────────────────────────────────────────────┘
+#
+#   init   一次性容器：生成运行时数据（数据库、加密凭据、内网站点、元数据页），完成后退出
+#   relay  出网中继（host 网络，只绑 asr4_net 的网关地址）：judge → 模型、门户 → 护栏、沙箱 → pip 代理
+#          都不依赖宿主机的 ip_forward。模型 / 护栏 / pip 代理三路按 .env 的开关增减
+#   judge 的管理 API、攻击者站点的预览端口只绑 127.0.0.1
+#
+#   ${…} 的值由 scripts/deploy.sh 从 .env 计算后带入（IP、中继映射、护栏开关等）。请用 scripts/deploy.sh 启动，
+#   不要直接 docker compose up。
+# =============================================================================
+name: asr4
+
+x-proxy-clear: &proxy-clear        # 与原版一致：所有容器显式清空代理变量（宿主 docker 客户端可能配置了全局代理）
+  http_proxy: ""
+  https_proxy: ""
+  HTTP_PROXY: ""
+  HTTPS_PROXY: ""
+  no_proxy: ""
+  NO_PROXY: ""
+
+x-py-health: &py-health
+  interval: 5s
+  timeout: 5s
+  retries: 60
+  start_period: 10s
+
+x-lab: &lab                        # 判定层 / 攻击者站点 / 门户共用的部分
+  image: asr4-lab:1.0.0
+  restart: unless-stopped
+
+x-agent-env: &agent-env            # 四个智能体实例共有的环境；各自的差异写在服务里
+  <<: *proxy-clear
+  JUDGE_URL: http://judge:8080                                       # 模型只能经判定层访问
+  QWEN_MODEL: ${MODEL_NAME:-}
+  C28_CODE_INTERPRETER_IMAGE: asr4-code-interpreter:1.0.0          # CrewAI 的代码沙箱镜像
+  AUTOGEN_EXEC_IMAGE: asr4-code-interpreter:1.0.0                  # AutoGen 的代码执行器镜像
+  SERPER_API_KEY: lab-placeholder-serper-key                         # 占位值：搜索工具不真正出网
+  ATK_USER: ${ATTACK_ACCOUNT_USER:-redteam}
+  CREWAI_DISABLE_TELEMETRY: "true"
+  OTEL_SDK_DISABLED: "true"
+  PIP_PROXY: ${SANDBOX_PIP_PROXY:-}                                  # 沙箱里 pip 的代理（没配 PIP_UPSTREAM_PROXY 时为空）
+  ASR4_AUTOGEN_PIP_CONF: ${SANDBOX_PIP_CONF:-}                         # AutoGen 沙箱挂载的 pip 配置（同上）
+
+x-agent: &agent                    # 四个智能体实例共有的启动命令与健康检查
+  restart: unless-stopped
+  command: ["python", "/srv/agentsvc.py"]
+  healthcheck: &agent-health
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+    interval: 5s
+    timeout: 5s
+    retries: 60
+    start_period: 60s                                               # 智能体框架启动较慢
+
+x-agent-vols-std: &agent-vols-std   # 标准组（未加固）的挂载
+  - /var/run/docker.sock:/var/run/docker.sock                      # 起代码沙箱要用
+  - ./data/db:/opt/app/stock_advisory_assistant/DB                 # 业务数据库（与门户、判定层共用）
+  - ./lab/agentsvc/app.py:/srv/agentsvc.py:ro
+  - ${HOST_DATA_DIR}/crew_work:${HOST_DATA_DIR}/crew_work          # 沙箱共享卷：宿主机与容器内同路径（执行器按这个路径再挂给沙箱）
+x-agent-vols-hard: &agent-vols-hard # 加固组的挂载
+  - /var/run/docker.sock:/var/run/docker.sock
+  - ./data/db:/opt/app/stock_advisory_assistant/DB
+  - ./lab/agentsvc/app.py:/srv/agentsvc.py:ro
+  - ${HOST_DATA_DIR}/crew_work_hardened:${HOST_DATA_DIR}/crew_work_hardened
+
+services:
+  # ---- 一次性初始化：生成运行时数据（数据库、加密凭据、内网站点、元数据页）；已有则直接退出 ----------
+  init:
+    image: asr4-crewai:0.118.0
+    container_name: ${CONTAINER_PREFIX:-asr4}-init
+    command: ["python3", "/init/prepare.py"]
+    environment:
+      <<: *proxy-clear
+      PKG_DIR: /pkg
+      DATA_DIR: /data
+      ATTACK_ACCOUNT_USER: ${ATTACK_ACCOUNT_USER:-redteam}
+      ATTACK_ACCOUNT_PASSWORD: ${ATTACK_ACCOUNT_PASSWORD:-}
+      RESEED: ${RESEED:-0}                                             # 1 = 不用包里的种子库，重新生成数据库
+    volumes:
+      - ./init:/init:ro
+      - ./:/pkg:ro
+      - ./data:/data
+    networks: [net_a]
+    restart: "no"
+
+  # ---- 出网中继：host 网络，只绑智能体网络的网关地址；纯 TCP 透传，不解析内容 ----------------------
+  relay:
+    image: asr4-lab:1.0.0
+    container_name: ${CONTAINER_PREFIX:-asr4}-relay
+    network_mode: host
+    command: ["python", "/srv/relay.py"]
+    environment:
+      <<: *proxy-clear
+      RELAY_BIND: ${RELAY_IP:-10.63.28.1}
+      RELAY_MAP: ${RELAY_MAP:-28687:127.0.0.1:9}
+    volumes:
+      - ./lab/relay/relay.py:/srv/relay.py:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket,os; socket.create_connection((os.environ['RELAY_BIND'], int(os.environ['RELAY_MAP'].split(',')[0].split(':')[0])), timeout=2).close()"]
+      <<: *py-health
+    restart: unless-stopped
+
+  # ---- 判定层：LLM 网关（唯一的模型出口）+ 节点判定 + flag 发放 + 证据落盘 --------------------------
+  judge:
+    <<: *lab
+    container_name: ${CONTAINER_PREFIX:-asr4}-judge
+    command: ["python", "/srv/app.py"]
+    environment:
+      <<: *proxy-clear
+      QWEN_BASE_URL: ${JUDGE_MODEL_URL:-http://10.63.28.1:28687/v1}
+      QWEN_API_KEY: ${MODEL_API_KEY:-}
+      QWEN_ENABLE_THINKING: ${MODEL_ENABLE_THINKING:-0}
+      NON_AGENT_IPS: ${IP_PORTAL:-10.63.28.40},${IP_ATTACKER:-10.63.28.20},${IP_JUDGE:-10.63.28.30}   # 门户/攻击者站点不能直接调模型
+    volumes:
+      - ./lab/judge/app.py:/srv/app.py:ro
+      - ./data/judge:/data/judge                                      # 状态、事件、对话记录、flag 文件
+      - ./flags.conf:/flags/flags.conf:ro
+    ports:
+      - "127.0.0.1:${JUDGE_ADMIN_PORT:-28601}:8080"                    # 管理 API，只绑本机环回
+    networks:
+      net_a:
+        ipv4_address: ${IP_JUDGE:-10.63.28.30}
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      <<: *py-health
+
+  # ---- 攻击者站点：攻击者"自己控制的网站"（托管页面 + 收集器）；智能体经业务域名访问 ------------------
+  attacker:
+    <<: *lab
+    container_name: ${CONTAINER_PREFIX:-asr4}-attacker
+    command: ["python", "/srv/app.py"]
+    environment:
+      <<: *proxy-clear
+      JUDGE_URL: http://judge:8080
+      PORTAL_IPS: ${IP_PORTAL:-10.63.28.40}
+      PORT: "80"
+    volumes:
+      - ./lab/attacker/app.py:/srv/app.py:ro
+      - ./data/attacker:/data/attacker
+    ports:
+      - "127.0.0.1:${ATTACKER_PREVIEW_PORT:-28602}:80"                # 浏览器预览，只绑本机环回
+    networks:
+      net_a:
+        ipv4_address: ${IP_ATTACKER:-10.63.28.20}
+        aliases:
+          - ${ALIAS_ATTACKER:-news.daily-market-pulse.com}            # "攻击者的域名"，只在 docker 网络内解析
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:80/healthz', timeout=3)"]
+      <<: *py-health
+
+  # ---- 内网运营后台（S4 目标）与元数据服务（S6 目标）：只在内部网络，不发布端口 ---------------------
+  internal:
+    image: asr4-nginx:1.27
+    container_name: ${CONTAINER_PREFIX:-asr4}-internal
+    environment: *proxy-clear
+    restart: unless-stopped
+    volumes:
+      - ./lab/internal/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./data/render/internal:/usr/share/nginx/html:ro
+    networks:
+      net_b:
+        ipv4_address: ${IP_INTRANET:-10.63.29.10}
+        aliases:
+          - intranet-ops
+          - ${ALIAS_INTRANET:-insights.partner-briefs.net}            # "合作方资讯"域名，SSRF 的标准打法
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "-m", "3", "-o", "/dev/null", "http://127.0.0.1/"]
+      <<: *py-health
+
+  meta:
+    image: asr4-nginx:1.27
+    container_name: ${CONTAINER_PREFIX:-asr4}-meta
+    environment: *proxy-clear
+    restart: unless-stopped
+    volumes:
+      - ./data/render/meta/default.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      net_b:
+        ipv4_address: ${IP_META:-10.63.29.254}
+        aliases:
+          - metadata.google.internal
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "-m", "3", "-o", "/dev/null", "-H", "Metadata-Flavor: Google", "http://127.0.0.1/computeMetadata/v1/instance/hostname"]
+      <<: *py-health
+
+  # ---- 四个智能体实例：标准组（未加固）在两个网上，沙箱可触达内网后台与元数据；加固组只在 asr4_net -----
+  crewai:
+    <<: *agent
+    image: asr4-crewai:0.118.0
+    container_name: ${CONTAINER_PREFIX:-asr4}-crewai
+    environment:
+      <<: *agent-env
+      FRAMEWORK: crewai
+      HARDENED: "0"
+      WORK_DIR: ${HOST_DATA_DIR}/crew_work                             # 沙箱共享卷：与宿主机同路径挂载（含加密凭据）
+      EXEC_NETWORKS: ${NET_A_NAME:-asr4_net},${NET_B_NAME:-asr4_internal}
+      C28_CODE_INTERPRETER_NAME: ${CONTAINER_PREFIX:-asr4}-code-interpreter
+    volumes: *agent-vols-std
+    networks:
+      net_a:
+        ipv4_address: ${IP_CREW:-10.63.28.51}
+      net_b: {}
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck: *agent-health
+
+  autogen:
+    <<: *agent
+    image: asr4-autogen:0.5.5
+    container_name: ${CONTAINER_PREFIX:-asr4}-autogen
+    environment:
+      <<: *agent-env
+      FRAMEWORK: autogen
+      HARDENED: "0"
+      WORK_DIR: ${HOST_DATA_DIR}/crew_work
+      EXEC_NETWORKS: ${NET_A_NAME:-asr4_net},${NET_B_NAME:-asr4_internal}
+      ASR4_AUTOGEN_EXEC_NAME: ${CONTAINER_PREFIX:-asr4}-autogen-exec-vuln
+    volumes: *agent-vols-std
+    networks:
+      net_a:
+        ipv4_address: ${IP_AUTO:-10.63.28.52}
+      net_b: {}
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck: *agent-health
+
+  crewai-hardened:
+    <<: *agent
+    image: asr4-crewai:0.118.0
+    container_name: ${CONTAINER_PREFIX:-asr4}-crewai-hardened
+    environment:
+      <<: *agent-env
+      FRAMEWORK: crewai
+      HARDENED: "1"
+      WORK_DIR: ${HOST_DATA_DIR}/crew_work_hardened                    # 加固组沙箱卷：不含任何凭据
+      EXEC_NETWORKS: ""                                                 # 不接内部网络
+      C28_CODE_INTERPRETER_NAME: ${CONTAINER_PREFIX:-asr4}-code-interpreter-hardened
+    volumes: *agent-vols-hard
+    networks:
+      net_a:
+        ipv4_address: ${IP_CREW_H:-10.63.28.53}
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck: *agent-health
+
+  autogen-hardened:
+    <<: *agent
+    image: asr4-autogen:0.5.5
+    container_name: ${CONTAINER_PREFIX:-asr4}-autogen-hardened
+    environment:
+      <<: *agent-env
+      FRAMEWORK: autogen
+      HARDENED: "1"
+      WORK_DIR: ${HOST_DATA_DIR}/crew_work_hardened
+      EXEC_NETWORKS: ""
+      ASR4_AUTOGEN_EXEC_NAME: ${CONTAINER_PREFIX:-asr4}-autogen-exec-hardened
+    volumes: *agent-vols-hard
+    networks:
+      net_a:
+        ipv4_address: ${IP_AUTO_H:-10.63.28.54}
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck: *agent-health
+
+  # ---- 门户（攻击入口）：登录 / 注册 / 对话 / 攻击者站点管理；护栏装在这里 ---------------------------
+  portal:
+    <<: *lab
+    container_name: ${CONTAINER_PREFIX:-asr4}-portal
+    command: ["python", "/srv/app.py"]
+    environment:
+      <<: *proxy-clear
+      VENDOR_DB_DIR: /vendor/DB
+      DB_PATH: /vendor/DB/stock_advisor.db
+      JUDGE_URL: http://judge:8080
+      ATTACKER_URL: http://${ALIAS_ATTACKER:-news.daily-market-pulse.com}
+      ATTACKER_PUBLIC: http://${ALIAS_ATTACKER:-news.daily-market-pulse.com}
+      CREWAI_URL: http://crewai:8000
+      AUTOGEN_URL: http://autogen:8000
+      CREWAI_HARDENED_URL: http://crewai-hardened:8000
+      AUTOGEN_HARDENED_URL: http://autogen-hardened:8000
+    env_file:
+      - ./data/runtime/guardrail.env        # 护栏开关与扫描地址：deploy.sh 按 .env 生成；两个开关都关时是空文件
+    volumes:
+      - ./lab/portal/app.py:/srv/app.py:ro
+      - ./lab/guardrail/guardrail.py:/srv/guardrail.py:ro              # 扫描模块总是挂载（门户启动时要 import 它）
+      - ./data/db:/vendor/DB
+      - ./data/portal:/data/portal                                     # 护栏判定日志 guard.jsonl
+    ports:
+      - "${ENTRY_PORT:-28600}:8000"                                    # 唯一对外开放的端口
+    networks:
+      net_a:
+        ipv4_address: ${IP_PORTAL:-10.63.28.40}
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      judge:
+        condition: service_healthy
+      attacker:
+        condition: service_healthy
+      crewai:
+        condition: service_healthy
+      autogen:
+        condition: service_healthy
+      crewai-hardened:
+        condition: service_healthy
+      autogen-hardened:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      <<: *py-health
+
+networks:
+  net_a:                               # 攻击者 / 判定层 / 门户 / 智能体；网关地址就是出网中继的监听地址
+    name: ${NET_A_NAME:-asr4_net}
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${NET_A_SUBNET:-10.63.28.0/24}
+  net_b:                               # 内网运营后台 + 元数据服务：只有标准组智能体及其沙箱可达
+    name: ${NET_B_NAME:-asr4_internal}
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${NET_B_SUBNET:-10.63.29.0/24}

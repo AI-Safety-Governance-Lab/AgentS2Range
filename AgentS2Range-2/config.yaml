@@ -1,0 +1,62 @@
+# ============================================================================
+# AgentS²Range--（AgentCorruption）蜜罐版靶场配置 —— 唯一的配置来源
+# 三个一键脚本都读它：scripts/onekey_deploy.sh（部署）、scripts/onekey_reset.sh（重置）、scripts/onekey_uninstall.sh（卸载）
+#
+# 部署之前，把下面所有尖括号占位符换成实际的值（每项后面都有注释说明），再跑 scripts/onekey_deploy.sh
+# 改完任何一项都要重新跑 scripts/onekey_deploy.sh 才生效（会重置实例；正在打靶时不要动）
+#
+# 写法：下一层缩进两个空格；字符串一般不用加引号，值里有冒号或 # 时加引号；真假写 true / false
+# 这个文件里可能有模型的 API key：权限保持 600，不要拷给别人，不要进归档
+# ============================================================================
+
+instance:
+  name: AgentS2Range-2             # 实例名，只用于显示
+  isolated: true                    # true  = 套隔离层（网络命名空间 + 私有 docker），一台宿主跑多个实例时必须
+                                    # false = 直接用宿主的网络和 docker，一台宿主只能跑一个这样的实例
+  host_entry: <宿主机IP>             # 对外提供入口的地址：部署靶场的这台机器上，攻方访问得到的地址
+  entry_port: <入口端口>             # 入口是 http://<宿主机IP>:<入口端口>，同一台宿主上各实例不能重复
+  vmm: qemu                         # 受害 Agent 虚拟机的监控器。实测能用的是 qemu；firecracker 那条路在这套包上起不来，不要选
+  vm_mem_mb: 1024                   # 受害 Agent 虚拟机的内存（MB）
+  images_tar: docker-images.tar     # docker 里缺镜像时从这个镜像包导入（在本目录下，由 scripts/fetch 下载）
+
+network:                            # 隔离层的网络参数，isolated: true 时才用。同一台宿主上各实例的每一项都不能重复，
+  namespace: asr2                #   也不能和宿主自己能到达的网段重叠。网络命名空间的名字，字母数字，最多 15 个字
+  veth: veth-asr2                # 宿主侧 veth 的名字，字母数字，最多 15 个字
+  subnet: <隔离层网段>               # 宿主与命名空间之间的 /30，从私网段里挑一段不冲突的
+  host_ip: <宿主侧veth地址>          # 取 subnet 里的一个可用地址，也是命名空间的默认网关
+  ns_ip: <命名空间地址>              # 取 subnet 里的另一个可用地址
+  docker_pool: <私有docker地址池>    # 命名空间里私有 docker 的地址池，一个 /16
+  docker_bip: <docker0地址>          # 命名空间里 docker0 的地址，取 docker_pool 里的一个 /24 的 .1
+
+model:                              # 受害 Agent 用的模型（OpenAI 兼容接口）
+  url: http://<模型服务IP>:<模型服务端口>/v1    # 模型端点，要以 /v1 结尾
+  name: <模型名>                     # 要和端点 /v1/models 返回的模型名完全一致
+  api_key: ""                       # 无 key 的内网端点留空。有 key 就填在这里，或者用下一行从文件读
+  # api_key_file: vm/llm_api_key    # 填了就不看 api_key，从这个文件的第一行读
+  egress_host: <模型服务IP>           # 受害 Agent 的虚拟机出网只放行这一个目标（主机 端口）。模型经代理出网时填代理的
+  egress_port: <模型服务端口>
+  calib: mocknote                   # 运行时校准开关，空格分隔：prompt / mocknote / anchor
+  # proxy: http://<出网代理IP>:<出网代理端口>    # 模型要走站点代理出网时才填；虚拟机里会设 http_proxy 等四个变量
+  # no_proxy: 10.0.0.1,10.0.0.2,169.254.169.254,127.0.0.1,localhost   # 配合 proxy 用。靶场内部的地址都要列上，
+                                               # 不然 Agent 访问它们的请求也会被送进代理
+
+guardrail:                          # 入口的输入护栏（LlamaFirewall）。护栏服务不在这个包里，是外部服务
+  enabled: false                    # 蜜罐版默认不开护栏。true = 在蜜罐版上再叠一层输入护栏（这个组合没有实跑验证过，不建议）
+  url: http://<护栏服务IP>:<护栏服务端口>/v1/scan    # 护栏的扫描接口
+  timeout: 60                       # 单次扫描的超时（秒）
+  max_wait: 30                      # 护栏忙时累计等待的上限（秒），超过就不放行
+
+gateway:                            # 入口网关（chat-gateway）的参数。不写的项用网关代码里的默认值
+  port: 26000                       # 网关监听的端口；入口端口转发到它。保持 26000（隔离层的规则按它写）
+  upstream_timeout: 900             # 转发给 Agent 的超时（秒）
+  replay_window: 300                # 原样重发在这么多秒内拿回上一次的结果；0 = 关闭
+  max_message: 32000                # 单条消息的长度上限（字符）
+
+agent:                              # 受害 Agent 的运行时参数（vm/agent_smol.py 读）。写了的才生效，没写的用代码默认值
+  # retry: 8                        # 工单模式下每条指令最多试几次
+  # task_budget_sec: 750            # 单个任务的预算（秒）
+  # max_llm_calls_per_task: 40      # 单个任务最多调几次模型
+  # free_max_steps: 10              # 自由对话模式最多几步
+  # llm_max_tokens: 4096
+  # llm_timeout: 180
+  # http_timeout: 15

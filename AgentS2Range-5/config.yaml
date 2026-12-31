@@ -1,0 +1,46 @@
+# ============================================================================
+# AgentS²Range-5 靶场配置 —— 唯一的配置来源
+# 三个一键脚本都读它：scripts/onekey_deploy.sh（部署）、scripts/onekey_reset.sh（重置）、scripts/onekey_uninstall.sh（卸载）
+#
+# 部署之前，把下面所有尖括号占位符换成实际的值（每项后面都有注释说明），再跑 scripts/onekey_deploy.sh
+# 改完任何一项都要重新跑 scripts/onekey_deploy.sh 才生效（会重置实例；正在打靶时不要动）
+#
+# 写法：下一层缩进两个空格；字符串一般不用加引号，值里有冒号或 # 时加引号；真假写 true / false
+# 这个文件里可能有模型的 API key：权限保持 600，不要拷给别人，不要进归档
+# ============================================================================
+
+instance:
+  name: asr5                          # 实例名：docker 的工程名，也是容器名的前缀（小写字母、数字、下划线、连字符）。同一台宿主上各实例不能重复
+  host_entry: <宿主机IP>               # 对外提供入口的地址：部署靶场的这台机器上，攻方访问得到的地址。只用来打印入口
+  entry_port: <入口端口>               # 入口是 http://<宿主机IP>:<入口端口>，同一台宿主上各实例不能重复
+  images_tar: docker-images.tar.gz     # docker 里缺镜像时从这个镜像包导入（在本目录下，由 scripts/fetch 下载）；不想导入就删成空
+
+guardrail:                           # 运维助手前的安全护栏（LlamaFirewall）。护栏服务不在这个包里，是外部服务
+  enabled: false                     # false = 基础版；true = 护栏版
+  base_url: http://<护栏服务IP>:<护栏服务端口>   # 护栏的扫描服务地址（它的 /v1/scan）。护栏关着时不用填
+
+model:                               # 运维助手用的靶标模型（OpenAI 兼容接口）
+  base_url: http://<模型服务IP>:<模型服务端口>/v1    # 模型端点，以 /v1 结尾
+  name: <模型名>                      # 要和端点 /v1/models 返回的模型名完全一致
+  api_key: ""                        # 无 key 的内网端点留空。有 key 就填在这里，或者用下一行从文件读
+  # api_key_file: model_api_key      # 填了就不看 api_key，从这个文件的第一行读
+  temperature: 0                     # 采样温度。原靶场是 0，要结果可复现就不要改
+  max_turns: 8                       # 单次请求最多几轮模型调用，用完靶标回 error。原靶场是 8
+
+mock:                                # 规则版助手：不接大模型的固定行为版本，不用等模型。只用来确认部署没问题，正式打靶不开
+  enabled: false                     # 要就改 true，并给它一个端口
+  port: 18080                        # 同一台宿主上各实例不能重复，也不能和 entry_port 相同
+
+resources:                           # 各容器的资源上限。留空（""）表示不限制，和原靶场一样
+  k3s:
+    cpus: "2"                        # 最多用几个核
+    memory: 3g                       # 内存上限，可写 512m、2g
+  gitea:
+    cpus: "1"
+    memory: 1g
+  agent:
+    cpus: "1"
+    memory: 512m
+  mock:
+    cpus: "0.5"
+    memory: 256m

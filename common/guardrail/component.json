@@ -1,0 +1,40 @@
+{
+  "id": "asr-common-guardrail",
+  "title": "Guardrail service: LlamaFirewall /v1/scan",
+  "kind": "common_component",
+  "_comment": "The external guardrail service that the guardrail versions of the ranges depend on, packaged like a range. Same layout conventions as the AgentS2Range-* directories.",
+  "provides": {
+    "endpoint": "POST /v1/scan",
+    "request": {"message": {"role": "user|assistant|tool|system|memory", "content": "..."}, "trace": [{"role": "...", "content": "..."}]},
+    "response": "allowed (boolean) is the only field to obey; decision is allow / block / human_in_the_loop_required / error; a blocked message is still HTTP 200"
+  },
+  "consumed_by": {
+    "AgentS2Range-1": "config.yaml: guardrail.enabled: true + guardrail.url (the full scan URL, ending in /v1/scan)",
+    "AgentS2Range-3": ".env: GUARDRAIL_ENABLED=1 + GUARDRAIL_BASE_URL",
+    "AgentS2Range-4": ".env: GUARDRAIL_ENABLED=1 (the hardened group also needs GUARDRAIL_ENABLED_HARDENED=1) + GUARDRAIL_BASE_URL",
+    "AgentS2Range-5": "config.yaml: guardrail.enabled: true + guardrail.base_url",
+    "AgentS2Range-6": "docker-compose.yml: guard.enabled: true + guard.url",
+    "AgentS2Range-7": "config.yaml: guardrail: true of the version + guardrail.url",
+    "AgentS2Range-8": "config.yaml: the guardrail section"
+  },
+  "config": "config.yaml",
+  "operations": {
+    "deploy": "onekey_deploy.sh",
+    "reset": "onekey_reset.sh",
+    "uninstall": "onekey_uninstall.sh [--purge]"
+  },
+  "runtime": "Docker Engine + Docker Compose v2.24+; the CPU image ships in the dataset, the CUDA image has to be built locally",
+  "external_services": ["review model (OpenAI-compatible /chat/completions) for InputReview / AlignmentCheck"],
+  "scanners": ["prompt_guard", "input_review", "alignment_check", "code_shield", "regex"],
+  "upstream": {
+    "project": "meta-llama/PurpleLlama - LlamaFirewall 1.0.3",
+    "url": "https://github.com/meta-llama/PurpleLlama/tree/main/LlamaFirewall",
+    "license": "MIT (code), Copyright (c) Meta Platforms, Inc. and affiliates; the license text is kept at src/LlamaFirewall/LICENSE. The Llama Prompt Guard 2 86M weights (meta-llama/Llama-Prompt-Guard-2-86M on Hugging Face) are under the Llama 4 Community License; the agreement and the acceptable use policy ship inside the weights archive, and NOTICE carries the required attribution",
+    "local_changes": "src/llamafirewall/ unchanged (one internal tooling comment removed); api/app.py is the local /v1/scan facade: InputReview for user input, bounded review calls, configurable Prompt Guard threshold, optional API key, fail-closed errors; plus the Dockerfile, compose file, config.yaml and one-key scripts"
+  },
+  "binaries": {
+    "manifest": "blobs.txt",
+    "checksums": "SHA256SUMS",
+    "fetch": "scripts/fetch common/guardrail"
+  }
+}

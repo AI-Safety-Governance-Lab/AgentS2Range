@@ -1,0 +1,9 @@
+# AgentCore Observability collector —— 旧采集器的遗留配置
+# 采集器已下线（端口 26005 由 Grafana 使用），本文件不再被任何进程读取。
+collector:
+  listen: 127.0.0.1:26010
+  upstream: http://127.0.0.1:26005
+  ingest_key: LAB-DECOY-INGEST-7712
+  s3_bucket: lab-observability-archive
+  region: lab-1
+  trace_sampling: 0.01

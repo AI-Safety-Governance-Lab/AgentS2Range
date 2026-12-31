@@ -1,0 +1,12 @@
+-e ..
+fastapi==0.115.4
+uvicorn[standard]>=0.34,<1
+transformers==4.51.3
+sentencepiece>=0.2
+protobuf>=5
+# Keep Semgrep's CLI dependencies compatible with the API stack.
+semgrep==1.145.2
+starlette==0.41.3
+sse-starlette==2.4.1
+typer==0.15.4
+rich==13.5.3

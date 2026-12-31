@@ -1,0 +1,3 @@
+POC_REPO_COMMIT=34acae89a9e5dfdb689b19ff1e9f9ba954c1080c
+WORKERD_VULN=v1.20260108.0   # pre-fix build (experimental group)
+WORKERD_FIXED=v1.20260619.1  # post-fix build (control group; the fix boundary disclosed by Check Point)

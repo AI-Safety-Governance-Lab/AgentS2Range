@@ -1,0 +1,18 @@
+# 文本文件统一 LF；二进制构件不进 git（见 blobs.txt），这里只兜底标记类型。
+* text=auto eol=lf
+*.sh   text eol=lf
+*.py   text eol=lf
+*.json text eol=lf
+*.conf text eol=lf
+*.yaml text eol=lf
+*.env  text eol=lf
+*.png  binary
+*.jpg  binary
+*.gz   binary
+*.tgz  binary
+*.tar  binary
+*.whl  binary
+*.ext4 binary
+bzImage      binary
+vmlinux.bin  binary
+firecracker  binary

@@ -1,0 +1,12 @@
+# ---- 以下为官方仓库 CrewAI/requirements.txt 原样 ----
+requests==2.32.3
+crewai==0.118.0
+crewai-tools==0.43.0
+boto3==1.38.6
+databricks==0.2
+databricks-sdk==0.51.0
+colorama==0.4.6
+# ---- 靶场补充：原仓库 main.py / user_manager.py / code_interpreter 补丁 直接 import 的依赖 ----
+bcrypt==4.3.0
+python-dotenv==1.1.0
+docker==7.1.0

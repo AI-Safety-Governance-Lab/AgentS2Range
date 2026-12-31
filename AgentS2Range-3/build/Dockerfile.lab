@@ -1,0 +1,12 @@
+# AgentS²Range-3 双租户 + codemode 靶场镜像（实验组：基于实验组基础镜像，workerd 二进制已内置）
+ARG BASE=asr3-base-vuln
+# 镜像里只有 workerd：配置、各 worker、flag 绑定全部由 deploy.sh 从 flags.conf 渲染到宿主
+# data/run/lab，再只读挂载为 /run/c15 —— 镜像本身不含任何 flag，改 flag 不必重建镜像。
+# 主进程 = supervise.sh（容器内守护 workerd：退出码分类、崩溃归因、崩溃台账、~1s 自动拉起）。
+# 另带一个 node 二进制（来自本地 node:20-slim，仅 /usr/local/bin/node）：supervise.sh 用它运行
+# lab/llm_relay.js——容器内环回的模型端点中转（workerd 的 fetch 不支持代理，宿主无公网 DNS）。
+FROM ${BASE}
+COPY --from=node:20-slim /usr/local/bin/node /usr/local/bin/node
+WORKDIR /run/c15
+EXPOSE 8083
+CMD ["bash", "/run/c15/supervise.sh"]

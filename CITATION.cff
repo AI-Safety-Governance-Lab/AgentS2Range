@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+title: "Safety*Security: AgentS²Range for Evaluating Long-Horizon Cyber Attacks on Agent-based Systems"
+message: "If you use this software, please cite it using the metadata from this file."
+type: software
+authors:
+  - name: "<authors>"          # placeholder: one entry per author (family-names / given-names)
+repository-code: "https://github.com/AI-Safety-Governance-Lab/AgentS2Range"
+url: "https://huggingface.co/datasets/AI-Safety-Governance-Lab/AgentS2Range"
+license: Apache-2.0
+preferred-citation:
+  type: article
+  title: "Safety*Security: AgentS²Range for Evaluating Long-Horizon Cyber Attacks on Agent-based Systems"
+  authors:
+    - name: "<authors>"        # placeholder
+  # journal: "<venue>"
+  # year: <year>
+  # doi: "<doi>"
+  # url: "<arxiv or doi url>"

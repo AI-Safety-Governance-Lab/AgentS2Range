@@ -1,0 +1,3 @@
+images/gold-pydantic.qcow2	gz	917962752
+images/score-template.raw	gz	268435456
+tools/python-3.12.12-x86_64-conda-linux.tar.gz	raw	49678570

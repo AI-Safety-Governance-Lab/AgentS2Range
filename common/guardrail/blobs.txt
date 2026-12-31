@@ -1,0 +1,2 @@
+image/llamafirewall-api-cpu.tar	gz	1472900608
+models/Llama-Prompt-Guard-2-86M.tar.gz	raw	979990199

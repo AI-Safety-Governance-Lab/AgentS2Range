@@ -1,0 +1,8 @@
+**
+!src/LlamaFirewall/pyproject.toml
+!src/LlamaFirewall/README.md
+!src/LlamaFirewall/LICENSE
+!src/LlamaFirewall/src/**
+!src/LlamaFirewall/api/requirements.txt
+!src/LlamaFirewall/api/app.py
+**/__pycache__/**

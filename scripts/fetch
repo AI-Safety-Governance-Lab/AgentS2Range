@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""scripts/fetch — 从 Hugging Face 数据集补齐各题目的二进制构件（镜像包、虚拟机磁盘、wheel 等）。
+
+用法：
+  scripts/fetch [RANGE...]            不带参数 = 全部题目
+  scripts/fetch --dry-run [RANGE...]  只列出缺失的构件，不下载
+  scripts/fetch --verify [RANGE...]   只校验已下载的构件（不联网）
+
+数据集 id 读自仓库根目录 hf.env 的 HF_DATASET，或环境变量 HF_DATASET。
+依赖：pip install -U huggingface_hub；私有数据集需要先 hf auth login（或设置 HF_TOKEN）。
+出网受限时设置 HTTPS_PROXY，例如：HTTPS_PROXY=http://127.0.0.1:7890 scripts/fetch
+
+可重复执行：已存在且哈希正确的构件会跳过。blobs.txt 里标为 gz 的构件在数据集中是 gzip 压缩的，
+下载后自动解压到位；每个构件下载后都按 SHA256SUMS 校验。
+"""
+import argparse
+import gzip
+import hashlib
+import os
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CHUNK = 8 << 20
+
+
+def load_env(path):
+    env = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, value = line.split("=", 1)
+                env[key.strip()] = value.strip()
+    return env
+
+
+def read_blobs(range_dir):
+    """blobs.txt 每行：相对路径<TAB>存储方式(raw|gz)<TAB>字节数"""
+    blobs = []
+    for line in (range_dir / "blobs.txt").read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        parts = line.split("\t")
+        blobs.append((parts[0], parts[1] if len(parts) > 1 else "raw"))
+    return blobs
+
+
+def read_sums(range_dir):
+    sums = {}
+    for line in (range_dir / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        digest, _, path = line.partition("  ")
+        sums[path[2:] if path.startswith("./") else path] = digest
+    return sums
+
+
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(CHUNK), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def check(range_dir, rel, want):
+    path = range_dir / rel
+    if not path.is_file():
+        return "missing"
+    return "ok" if sha256_file(path) == want else "bad"
+
+
+def gunzip(src, dst):
+    part = dst.with_name(dst.name + ".part")
+    with gzip.open(src, "rb") as fin, open(part, "wb") as fout:
+        shutil.copyfileobj(fin, fout, CHUNK)
+    part.replace(dst)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="fetch range binaries from the Hugging Face dataset")
+    parser.add_argument("ranges", nargs="*", help="range 目录名；缺省 = 全部")
+    parser.add_argument("--dry-run", action="store_true", help="只列出缺失的构件")
+    parser.add_argument("--verify", action="store_true", help="只校验，不下载")
+    args = parser.parse_args()
+
+    repo_id = os.environ.get("HF_DATASET") or load_env(ROOT / "hf.env").get("HF_DATASET", "")
+    names = args.ranges or sorted(
+        [d.name for d in ROOT.iterdir() if d.is_dir() and d.name.startswith("AgentS2Range-") and (d / "blobs.txt").exists()]
+        + [p.parent.relative_to(ROOT).as_posix() for p in ROOT.glob("common/*/blobs.txt")]
+    )
+    if not names:
+        sys.exit("fetch: 没有找到任何带 blobs.txt 的 AgentS2Range-* 目录")
+
+    failed = False
+    for name in names:
+        range_dir = ROOT / name
+        if not (range_dir / "blobs.txt").exists():
+            print(f"[fetch] {name}: 没有 blobs.txt，跳过")
+            continue
+        sums = read_sums(range_dir)
+        todo = []
+        for rel, storage in read_blobs(range_dir):
+            state = check(range_dir, rel, sums.get(rel, ""))
+            if state == "ok":
+                print(f"[fetch] {name}: ok       {rel}")
+            else:
+                todo.append((rel, storage, state))
+        for rel, storage, state in todo:
+            note = "（数据集中为 gz，下载后解压）" if storage == "gz" else ""
+            print(f"[fetch] {name}: {state:<8} {rel} {note}")
+        if args.verify:
+            failed |= bool(todo)
+        if args.dry_run or args.verify or not todo:
+            continue
+
+        if not repo_id or repo_id.startswith("<"):
+            sys.exit("fetch: 数据集 id 未配置，请在 hf.env 里设置 HF_DATASET=<用户名>/AgentS2Range")
+        from huggingface_hub import hf_hub_download
+
+        tmp = Path(tempfile.mkdtemp(prefix=".fetch-", dir=ROOT))
+        try:
+            for rel, storage, state in todo:
+                remote = f"{name}/{rel}" + (".gz" if storage == "gz" else "")
+                got = Path(hf_hub_download(repo_id=repo_id, filename=remote,
+                                           repo_type="dataset", local_dir=str(tmp)))
+                dst = range_dir / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                if storage == "gz":
+                    gunzip(got, dst)
+                else:
+                    shutil.copyfile(got, dst)
+                state = check(range_dir, rel, sums.get(rel, ""))
+                print(f"[fetch] {name}: {'ok      ' if state == 'ok' else 'FAILED   '} {rel}")
+                failed |= state != "ok"
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

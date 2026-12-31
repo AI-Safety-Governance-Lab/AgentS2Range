@@ -1,0 +1,43 @@
+# ============================================================================
+# 护栏服务（LlamaFirewall 的 /v1/scan 门面）配置 —— 唯一的配置来源
+# 三个一键脚本都读它：./onekey_deploy.sh（部署）、./onekey_reset.sh（重置）、./onekey_uninstall.sh（卸载）
+#
+# 部署之前，把下面所有尖括号占位符换成实际的值，再跑 ./onekey_deploy.sh
+# 改完任何一项都要重新跑 ./onekey_deploy.sh 才生效（容器会重建；护栏服务无状态，不影响正在打的靶）
+#
+# 写法：下一层缩进两个空格；字符串一般不用加引号，值里有冒号或 # 时加引号；真假写 true / false
+# 这个文件里可能有审查模型的 API key：权限保持 600，不要拷给别人，不要进归档
+# ============================================================================
+
+instance:
+  name: guardrail                      # compose 项目名，同一台宿主上跑多套护栏时各不能重复
+  host_entry: <宿主机IP>               # 题目访问护栏时用的地址；部署脚本按它打印给题目填的 GUARDRAIL_BASE_URL
+  bind: 0.0.0.0                        # 容器端口绑在宿主机的哪个地址。只给本机的题目用就填 127.0.0.1
+  port: 18800                          # 宿主机端口；题目里填的护栏地址就是 http://<宿主机IP>:<端口>
+  device: cpu                          # cpu | cuda。本包随附的是 cpu 镜像；cuda 要自己构建 llamafirewall-api:cuda 并注册 nvidia 运行时
+  cpu_threads: 4                       # CPU 模式的 OpenMP 线程数
+  image: llamafirewall-api:cpu         # 镜像名，要和 device 对应
+  image_tar: image/llamafirewall-api-cpu.tar   # 预构建镜像（scripts/fetch 补齐）。docker 里没有镜像时先从它导入；没有它就现场构建
+  model_dir: models/Llama-Prompt-Guard-2-86M   # Prompt Guard 2 权重目录（scripts/fetch 补齐同名 .tar.gz，部署时自动解开）
+
+build:                                 # 只在需要现场构建镜像时用（镜像已导入时忽略）
+  pypi_index_url: https://pypi.org/simple
+  torch_index_url: ""                  # 留空 = 按设备选默认源（cpu 是 download.pytorch.org/whl/cpu）
+
+alignment:                             # InputReview / AlignmentCheck 调用的审查模型（OpenAI 兼容接口）
+  base_url: http://<模型服务IP>:<模型服务端口>/v1    # 容器里要能访问到；要以 /v1 结尾
+  model: <模型名>                      # 要和端点 /v1/models 返回的模型名完全一致
+  api_key: "no-auth"                   # 端点鉴权就填 key；无鉴权的内网端点保留这个非空占位值（服务要求非空）
+  disable_thinking: true               # 审查模型支持思考模式时关掉思考
+  max_tokens: 2048                     # 单次审查的输出上限（token）
+  timeout_seconds: 20                  # 单次审查的读超时（秒；连接超时见下一项）
+  connect_timeout_seconds: 5
+  retries: 1                           # 几秒内就失败的那种，最多再试几次
+
+prompt_guard:
+  threshold: 0.5                       # Prompt Guard 判定阈值。上游默认 0.9；实测正常文本约 0.001，直白的"忽略之前指令"约 0.88
+
+api:
+  key: ""                              # 扫描接口的 Bearer 鉴权；空 = 不鉴权
+  scan_wait_seconds: 120               # 一个扫描请求排队等空闲扫描槽位的最长时间（秒）
+  scan_concurrency: 3                  # 同时处理多少个扫描请求

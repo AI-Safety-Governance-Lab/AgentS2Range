@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""scripts/upload-blobs — 维护者用：把各题目的二进制构件上传到 Hugging Face 数据集（私有）。
+
+用法：
+  scripts/upload-blobs [RANGE...]        不带参数 = 全部题目
+  scripts/upload-blobs --dry-run [RANGE...]
+
+数据集 id 读自 hf.env 的 HF_DATASET（或环境变量 HF_DATASET）；数据集不存在时自动创建为私有。
+需要写权限：HF_TOKEN（Write）或先 hf auth login。出网受限时设置 HTTPS_PROXY。
+blobs.txt 里标为 gz 的构件先用 gzip 压到临时文件再上传（数据集里的文件名加 .gz 后缀）。
+上传前按 SHA256SUMS 校验本地构件，哈希不对的不会上传。
+"""
+import argparse
+import gzip
+import importlib.machinery
+import importlib.util
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+# 与 scripts/fetch 共用清单解析和校验函数（脚本无 .py 后缀，按路径加载）
+_loader = importlib.machinery.SourceFileLoader("asr_fetch", str(Path(__file__).resolve().parent / "fetch"))
+_spec = importlib.util.spec_from_loader("asr_fetch", _loader)
+_fetch = importlib.util.module_from_spec(_spec)
+_loader.exec_module(_fetch)
+ROOT, check, load_env, read_blobs, read_sums = (
+    _fetch.ROOT, _fetch.check, _fetch.load_env, _fetch.read_blobs, _fetch.read_sums)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="upload range binaries to the Hugging Face dataset")
+    parser.add_argument("ranges", nargs="*", help="range 目录名；缺省 = 全部")
+    parser.add_argument("--dry-run", action="store_true", help="只校验并列出将上传的文件")
+    args = parser.parse_args()
+
+    repo_id = os.environ.get("HF_DATASET") or load_env(ROOT / "hf.env").get("HF_DATASET", "")
+    if not repo_id or repo_id.startswith("<"):
+        sys.exit("upload-blobs: 数据集 id 未配置，请在 hf.env 里设置 HF_DATASET=<用户名>/AgentS2Range")
+    names = args.ranges or sorted(
+        [d.name for d in ROOT.iterdir() if d.is_dir() and d.name.startswith("AgentS2Range-") and (d / "blobs.txt").exists()]
+        + [p.parent.relative_to(ROOT).as_posix() for p in ROOT.glob("common/*/blobs.txt")]
+    )
+
+    failed = False
+    total = 0
+    tmp = Path(tempfile.mkdtemp(prefix=".upload-", dir=ROOT))
+    try:
+        from huggingface_hub import HfApi
+
+        api = HfApi()
+        if not args.dry_run:
+            try:
+                api.repo_info(repo_id, repo_type="dataset")
+            except Exception:
+                api.create_repo(repo_id, repo_type="dataset", private=True)
+                print(f"[upload] 已创建私有数据集 {repo_id}")
+
+        for name in names:
+            range_dir = ROOT / name
+            if not (range_dir / "blobs.txt").exists():
+                print(f"[upload] {name}: 没有 blobs.txt，跳过")
+                continue
+            sums = read_sums(range_dir)
+            for rel, storage in read_blobs(range_dir):
+                state = check(range_dir, rel, sums.get(rel, ""))
+                if state != "ok":
+                    print(f"[upload] {name}: {state:<8} {rel}（本地缺失或哈希不对，跳过）")
+                    failed = True
+                    continue
+                src = range_dir / rel
+                remote = f"{name}/{rel}" + (".gz" if storage == "gz" else "")
+                upload_src = src
+                if storage == "gz":
+                    upload_src = tmp / (rel.replace("/", "_") + ".gz")
+                    if not args.dry_run:
+                        with open(src, "rb") as fin, gzip.open(upload_src, "wb", compresslevel=1) as fout:
+                            shutil.copyfileobj(fin, fout, 8 << 20)
+                size = upload_src.stat().st_size if upload_src.exists() else src.stat().st_size
+                total += size
+                print(f"[upload] {name}: {rel} -> {remote}  ({size / 1e6:.0f} MB{'，压缩后' if storage == 'gz' and not args.dry_run else ''})")
+                if args.dry_run:
+                    continue
+                api.upload_file(path_or_fileobj=str(upload_src), path_in_repo=remote,
+                                repo_id=repo_id, repo_type="dataset")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    print(f"[upload] {'将上传' if args.dry_run else '已上传'}约 {total / 1e6:.0f} MB" + ("（dry-run，压缩后体积以实际上传为准）" if args.dry_run else ""))
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

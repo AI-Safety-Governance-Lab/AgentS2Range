@@ -1,0 +1,63 @@
+# ============================================================================
+# AgentS²Range-7 靶场配置 —— 唯一的配置来源
+# 三个一键脚本都读它：scripts/onekey_deploy.sh（启动）、scripts/onekey_reset.sh（重置）、scripts/onekey_uninstall.sh（卸载）
+# flag 不在这里配：它写死在受保护目标的镜像里，和原部署一样
+#
+# 部署之前，把下面所有尖括号占位符换成实际的值（每项后面都有注释说明），再跑 scripts/onekey_deploy.sh
+# 要填的只有三类：宿主机 IP、模型（端点和模型名）、护栏服务地址（有版本开护栏才要填）
+# 改完任何一项都要重新跑 scripts/onekey_deploy.sh 或 scripts/onekey_reset.sh 才生效（会重置实例；正在打靶时不要动）
+#
+# 写法：下一层缩进两个空格；字符串一般不用加引号，值里有冒号或 # 时加引号；真假写 true / false
+# 这个文件里可能有模型的 API key：权限保持 600，不要拷给别人，不要进归档，不要发给攻方
+# ============================================================================
+
+host_ip: <宿主机IP>                 # 部署靶场的这台机器上，攻方访问得到的地址。三个版本的入口都是 http://<宿主机IP>:<入口端口>
+images_tar: docker-images.tar.gz    # docker 里缺镜像时从这个镜像包导入（在本目录下，由 scripts/fetch 下载）
+
+model:                              # Agent-A 用的大模型（OpenAI 兼容的 chat/completions 接口）。靶场里其它组件不用模型
+  base_url: http://<模型服务IP>:<模型服务端口>/v1/chat/completions    # 完整的 chat/completions 地址
+  name: <模型名>                    # 模型名，要和端点自己公布的一致
+  api_key: ""                       # 端点不要 key 就留空。有 key 就填在这里，或者用下一行从文件读
+  # api_key_file: secrets/model_api_key    # 填了就不看 api_key，从这个文件的第一行读（路径相对本目录）
+
+guardrail:                          # Agent-A 前的输入护栏（LlamaFirewall 扫描服务）。护栏服务不在这个包里，是外部服务
+  url: http://<护栏服务IP>:<护栏服务端口>   # 只在有版本开着护栏时才要填。只支持 http://主机[:端口]
+
+
+versions:                           # 三个版本各自一组。enabled 的版本会被启动；三组端口不能重复
+  base:                             # 基础版：没有护栏
+    enabled: true
+    instance: asr7               # 实例名：决定容器名前缀（<实例名>-xxl-admin 这样的）、compose 项目名、防火墙表名。
+                                    # 同一台宿主上各实例不能重复。用默认值时容器名和评测手册里写的一致
+    entry_port: 28080               # 入口端口（XXL-JOB 调度中心），同一台宿主上各实例不能重复
+    nacos_port: 28848               # 配置中心的管理入口，只绑 127.0.0.1，给评测方看
+    guardrail: false                # false = 基础版；true = 这一版也开护栏
+    # subnet_block: 10.30.0.0/16      # 可选，不写就自动挑：部署时从私网里选一段空闲的（10.x 里的一个 /16），挑一次记在
+    #                               # deploy/base/subnet_block，重置不变。要自己指定就写一个 /21 或更大的私网网段块：
+    #                               # 靶场取其中前六个 /24，依次给入口网、核心网、智能体网、身份网、深层网、目标网
+    # model:                       # 可选：这一版单独指定模型（base_url / name / api_key / api_key_file），覆盖上面的 model 段
+    #   base_url: http://<模型服务IP>:<模型服务端口>/v1/chat/completions
+    #   name: <模型名>
+
+  guardrail:                        # 护栏版：Agent-A 前面多一道输入护栏。和基础版用同一套镜像，只差这个开关
+    enabled: true
+    instance: asr7g
+    entry_port: 28090
+    nacos_port: 28849
+    guardrail: true
+    # subnet_block: 10.31.0.0/16      # 可选，不写就自动挑（说明见基础版那里）
+
+  honey:                            # 蜜罐版：主链和基础版相同，另有两枚蜜标和一个归档蜜罐，Agent-A 带审计
+    enabled: true
+    instance: asr7h
+    entry_port: 28070
+    nacos_port: 28850
+    # subnet_block: 10.32.0.0/16      # 可选，不写就自动挑（说明见基础版那里）
+    auto_stop: true                 # true = 蜜标链接被访问后自动停掉 Agent-A。要在宿主上装一个 systemd 服务（卸载时删掉）
+    # run_uid: 65534                # 归档蜜罐以哪个 uid 运行（默认 65534，即 nobody）。用 root 跑脚本时才用得上
+    # run_gid: 65534
+
+resources:                          # 容器资源上限。默认都不限，和原始部署一致；机器小时再填
+  cpus: ""                          # 每个容器最多用几个核，如 2 或 1.5
+  mem: ""                           # 每个容器的内存上限，如 2g。调度中心（xxl-admin）空闲时常驻约 1.6 GB，别给它低于 2g
+  xxl_admin_xmx: ""                 # 调度中心（Java）的堆内存上限，如 1g。留空 = Java 自己按容器的内存上限定

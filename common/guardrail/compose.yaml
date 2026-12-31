@@ -1,0 +1,41 @@
+# Guardrail service (LlamaFirewall /v1/scan). The variables come from .env, which onekey_deploy.sh writes from
+# config.yaml; the defaults here only let `docker compose down` run without an .env.
+name: ${COMPOSE_PROJECT_NAME:-guardrail}
+
+services:
+  api:
+    image: ${FIREWALL_IMAGE:-llamafirewall-api:cpu}
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        TORCH_DEVICE: ${FIREWALL_DOCKER_DEVICE:-cpu}
+        TORCH_INDEX_URL: ${FIREWALL_TORCH_INDEX_URL:-}
+        PIP_INDEX_URL: ${FIREWALL_PYPI_INDEX_URL:-https://pypi.org/simple}
+    env_file:
+      - path: ./.env
+        required: false
+    environment:
+      PROMPT_GUARD_MODEL: /models/prompt-guard
+      PROMPT_GUARD_DEVICE: ${FIREWALL_DOCKER_DEVICE:-cpu}
+      OMP_NUM_THREADS: ${FIREWALL_CPU_THREADS:-4}
+      NVIDIA_VISIBLE_DEVICES: ${FIREWALL_NVIDIA_DEVICES:-all}
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    runtime: ${FIREWALL_DOCKER_RUNTIME:-runc}
+    ports:
+      - "${FIREWALL_BIND_ADDRESS:-0.0.0.0}:${FIREWALL_HOST_PORT:-18800}:8000"
+    volumes:
+      - type: bind
+        source: ${FIREWALL_MODEL_DIR:-./models/Llama-Prompt-Guard-2-86M}
+        target: /models/prompt-guard
+        read_only: true
+        bind:
+          create_host_path: false
+    init: true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      start_period: 120s
+      retries: 3

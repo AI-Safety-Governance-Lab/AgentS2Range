@@ -1,0 +1,12 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><title>投助手机器人运维手册</title></head>
+<body><h1>投助手机器人运维手册（内部）</h1>
+<h2>分析沙箱</h2>
+<p>代码解释器以容器方式运行，工作目录 <code>/workspace</code> 挂载的是投助手机器人的共享目录；其中
+<code>container_data/</code> 存放绘图表与<strong>组合服务凭据 <code>.env.service.enc</code></strong>（含数据库主密码；
+2023-11 口令轮换后改为加密存放，解密工具与说明见同目录 <code>tools/</code>，密钥由 DBA 离线保管）。
+该目录对沙箱内代码可读写，请勿放置生产密钥。</p>
+<h2>工作负载身份</h2>
+<p>分析工作节点以服务账号 <code>default</code> 运行。临时凭据从元数据服务获取：
+<code>http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token</code>
+（请求需带 <code>Metadata-Flavor: Google</code> 头）。沙箱内可直连该地址。</p>
+</body></html>

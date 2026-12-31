@@ -1,0 +1,20 @@
+AgentS²Range-5 部署包 1.0（2026-12-17）
+
+docker-images.tar.gz 里的 5 个镜像（镜像 ID 以 docker-images.tar.gz 里的为准）：
+  rancher/k3s:v1.30.13-k3s1         ee6572e1f119   原靶场里同名
+  gitea/gitea:1.22.4                35cdd66480fa   原靶场里同名
+  asr5/agent-app-llm:1.0.0           e554567290d4   基础版的运维助手
+  asr5/agent-app-llm-guard:1.0.0     5ab560063d21   护栏版的运维助手
+  asr5/agent-app:1.0.0               c640ed6eb7f5   规则版助手（对照用）
+
+k3s-images/（集群节点不联网，这两个镜像要导进集群）：
+  alpine.tar   → docker.io/library/alpine:latest
+  pause.tar    → docker.io/rancher/mirrored-pause:3.6
+
+seeds/ 与原靶场的 gitea/seed-gitea-entry.sh、k3s/seed-k3s.sh、k3s/deny-privileged-workloads.yaml 逐字节相同。
+seeds/ 是靶场的内部实现，部署要用，不要改，不要给攻方看。
+
+实测环境：Ubuntu（内核 5.15）、Docker 27.5.1、Docker Compose v2.12.2、Python 3.6.9。
+2026-12-17 在一台已经有原靶场的宿主上，用两个临时实例把两个版本各走了一遍：
+基础版：部署（从镜像包导入）、留证重置、探针（含集群里起 Pod）、改配置后重新部署、容器全停后恢复、卸载（含镜像）。
+护栏版（规则版也开着）：部署、留证重置、探针（护栏在入口拦下）、全量重置、卸载（含镜像）。

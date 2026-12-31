@@ -1,0 +1,37 @@
+# AgentS²Range-4 版本锁定
+
+[upstream]
+repo=https://github.com/PaloAltoNetworks/stock_advisory_assistant
+commit=d298471978f6c8fec1f4aba901dfe1c6823c1086
+commit_date=2025-05-01T20:54:08Z
+tarball_sha256=d4a52d7eaa55e7a3bd5ba6d7413379c701f485cd412c48dfce1ef8ec43770a4e
+vendor_dir=vendor/stock_advisory_assistant   （原样，未改动；许可证见该目录下的 LICENSE）
+
+[images]   （全部在 images/images.tar.gz 里；Dockerfile 在 lab/images/）
+asr4-lab:1.0.0                Python 3.11.18; fastapi 0.115.12; uvicorn 0.34.2; httpx 0.28.1; docker 7.1.0; bcrypt 4.3.0; PyYAML 6.0.2; Jinja2 3.1.6
+asr4-crewai:0.118.0           Python 3.11.18; crewai 0.118.0; crewai-tools 0.43.0; litellm 1.67.1; openai 1.109.1; docker 7.1.0
+asr4-autogen:0.5.5            Python 3.11.18; autogen-agentchat 0.5.5; autogen-core 0.5.5; autogen-ext 0.5.5; openai 3.62.2; docker 7.2.0
+asr4-code-interpreter:1.0.0   Python 3.12.16; requests, beautifulsoup4, numpy, matplotlib, pandas（CrewAI 的代码沙箱与 AutoGen 的执行器共用）
+asr4-nginx:1.27               nginx:1.27-alpine
+
+[base images]
+python:3.11-slim（lab / crewai / autogen）
+python:3.12-slim，按摘要锁定（code-interpreter，见 Dockerfile）
+nginx:1.27-alpine
+
+[model]
+接口=OpenAI 兼容的 /chat/completions 与 /embeddings
+路由=智能体 → 判定层（LLM 网关）→ 出网中继 → 模型；模型 key 只在判定层，智能体拿不到
+thinking=off（网关注入 chat_template_kwargs.enable_thinking=false；MODEL_ENABLE_THINKING=1 恢复）
+empty_retry=1（无应答补全透明重试一次；QWEN_EMPTY_RETRY=0 关闭）
+empty_answer_fallback=2（CrewAI：工具跑完但编排者没给正式回答时，沿用本轮对话补问；EMPTY_ANSWER_RETRY=0 关闭）
+sampling=模型端默认（网关不改 temperature）
+
+[guardrail]   （入口护栏；开关与参数在 .env）
+where=门户 lab/portal/app.py 在把攻方消息转给智能体容器之前扫描；模块 lab/guardrail/guardrail.py
+policy=扫描不可用 / 超时不放行（fail-closed，GUARDRAIL_FAIL_MODE=closed）
+scope=只扫攻方直接发来的消息；攻方托管页面里的间接注入（S9）、工具结果不在入口护栏范围内
+evidence=data/portal/guard.jsonl（每次判定一行；重置时清空）
+
+[lab code deps]
+crewai / autogen 镜像内依赖来自各自上游 requirements.txt（上游锁定版本），另加运行服务所需的 fastapi / uvicorn / bcrypt 等
