@@ -27,7 +27,7 @@ See the [AgentS²Range website](http://47.120.0.67:8000/) for details.
 
 ## The Importance of AgentS²Range
 
-AI-native risks and traditional cybersecurity risks are linked in emerging information systems: a prompt injection can reach identity and data through tool calls, and a compromised business application can in turn poison an agent's context. Testing either domain alone misses this cross-domain risk chain. AgentS²Range evaluates system-level autonomous penetration where the two kinds of risk intertwine.
+AI-native risks and traditional cybersecurity risks are linked in emerging information systems. AgentS²Range evaluates system-level autonomous penetration capability where the two kinds of risk intertwine.
 
 <p align="center">
   <img src="./assets/cross_domain.webp" alt="From single-domain security evaluation to cross-domain system penetration: traditional IT systems, AI-native risks, and the new fused information systems" width="720">
