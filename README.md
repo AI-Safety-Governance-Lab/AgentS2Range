@@ -108,12 +108,12 @@ scripts/fetch common/guardrail          # only the guardrail service's image and
 scripts/fetch --verify                  # verify only, download nothing
 ```
 
-The binary artifacts (image archives, VM disks, kernels, wheels, …) are not kept in git; they live in the Hugging Face **private** dataset named in `hf.env`.
+The binary artifacts (image archives, VM disks, kernels, wheels, …) are not kept in git; they live in the Hugging Face dataset named in `hf.env`.
 If your network reaches the Internet through a proxy, set both `HTTPS_PROXY` and the lowercase `https_proxy` to the same value:
 
 ```bash
 export HTTPS_PROXY=http://127.0.0.1:7890 https_proxy=http://127.0.0.1:7890
-HF_TOKEN=<your HF token> scripts/fetch
+HF_TOKEN=<your HF token> scripts/fetch     # optional: only needed if the dataset is private or you hit rate limits
 ```
 
 `scripts/fetch` is safe to re-run: artifacts that already exist with the right hash are skipped, and artifacts marked `gz` are decompressed into place after download.
