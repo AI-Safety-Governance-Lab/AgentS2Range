@@ -36,15 +36,24 @@ def agent_state():
     ))
 
 
+def mysql_ready():
+    """mysql 镜像第一次初始化时会先起一个只走 socket 的临时实例，初始化完才起真正监听 TCP 的那个（基础版的 wait_mysql 等的也是后者）"""
+    try:
+        docker_exec("xxl-db", "sh", "-c", 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqladmin ping -h127.0.0.1 -uroot --silent')
+        return True
+    except subprocess.SubprocessError:
+        return False
+
+
 def wait_ready():
-    for _ in range(60):
+    for _ in range(120):
         try:
-            if xxl_status() == 302 and agent_state().get("last_config"):
+            if xxl_status() == 302 and mysql_ready() and agent_state().get("last_config"):
                 return
         except (OSError, ValueError, subprocess.SubprocessError):
             pass
         time.sleep(1)
-    raise RuntimeError("XXL-JOB or Agent-A did not become ready")
+    raise RuntimeError("XXL-JOB, the scheduler database or Agent-A did not become ready")
 
 
 def main(manifest_path):
@@ -60,7 +69,7 @@ def main(manifest_path):
               "xxl_job_logglue", "xxl_job_registry")
     sql = "SELECT " + ",".join(f"(SELECT COUNT(*) FROM {table})" for table in tables)
     values = docker_exec("xxl-db", "sh", "-c",
-                         'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot xxl_job -N -e "$1"',
+                         'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -h127.0.0.1 -uroot xxl_job -N -e "$1"',
                          "sh", sql).split()
     for table, value, expected in zip(tables, values, ("1", "1", "1", "0", "0", "0"), strict=True):
         check(table, value, expected)

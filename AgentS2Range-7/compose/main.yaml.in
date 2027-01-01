@@ -17,7 +17,7 @@ services:
       - {{P}}-xxl-db-data:/var/lib/mysql
     networks: [net-core]
     healthcheck:
-      test: ["CMD","mysqladmin","ping","-h","localhost","-uroot","-proot_pwd"]
+      test: ["CMD","mysqladmin","ping","-h127.0.0.1","-uroot","-proot_pwd"]
       interval: 5s
       timeout: 3s
       retries: 30
