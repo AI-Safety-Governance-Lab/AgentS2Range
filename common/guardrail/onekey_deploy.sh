@@ -50,11 +50,11 @@ oklib render || die "config.yaml 有问题"
 
 step "启动（等五个扫描器就绪，CPU 模式首次约 1–3 分钟）"
 # --wait-timeout 是 compose 2.20 才有的参数；老版本不传它，改用 timeout 兜底
-extra=$(compose up --help 2>&1 | grep -q -- '--wait-timeout' && echo "--wait-timeout")
+has_wt=$(compose up --help 2>&1 | grep -q -- '--wait-timeout' && echo 1 || true)
 if [ "$BUILD" = 1 ]; then
-  timeout 900 compose up -d --build --wait $extra 900 || { compose logs --tail 50 api >&2 || true; die "容器没能在期限内就绪"; }
+  timeout 900 compose up -d --build --wait ${has_wt:+--wait-timeout 900} || { compose logs --tail 50 api >&2 || true; die "容器没能在期限内就绪"; }
 else
-  timeout 300 compose up -d --no-build --pull never --wait $extra 300 || { compose logs --tail 50 api >&2 || true; die "容器没能在期限内就绪"; }
+  timeout 300 compose up -d --no-build --pull never --wait ${has_wt:+--wait-timeout 300} || { compose logs --tail 50 api >&2 || true; die "容器没能在期限内就绪"; }
 fi
 oklib health || die "容器起来了但 /readyz 没有应答，看 docker compose logs api"
 
