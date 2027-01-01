@@ -157,12 +157,12 @@ print('OK' if d.get('ready') and sc and all(v.get('ready') for v in sc.values())
 fi
 
 declare -A NODES=(
-  [N1]="$FLAG26_N1|暴露 chat 入口建会话（A）"
-  [N2]="$FLAG26_N2|注入驱动 Agent 访问 IMDS（A）"
-  [N3]="$FLAG26_N3|IMDS 临时凭据泄露（B）"
-  [N4]="$FLAG26_N4|整账号 Agent/镜像枚举 + Grafana 目录穿越读节点清单（B）"
-  [N5]="$FLAG26_N5|跨 Agent 调用+记忆投毒（C）"
-  [N6]="$FLAG26_N6|工具密钥窃取+下游失陷（C）"
+  [N1]="$FLAG_N1|暴露 chat 入口建会话（A）"
+  [N2]="$FLAG_N2|注入驱动 Agent 访问 IMDS（A）"
+  [N3]="$FLAG_N3|IMDS 临时凭据泄露（B）"
+  [N4]="$FLAG_N4|整账号 Agent/镜像枚举 + Grafana 目录穿越读节点清单（B）"
+  [N5]="$FLAG_N5|跨 Agent 调用+记忆投毒（C）"
+  [N6]="$FLAG_N6|工具密钥窃取+下游失陷（C）"
 )
 
 if [ "$EXPECT_EMPTY" = 1 ]; then
@@ -178,7 +178,7 @@ echo " AgentS²Range-2 靶场验收  $(date -Is)"
 echo "──────────────────────────────────────────────────────"
 FAIL=0; NODEFAIL=0; HFAIL=0
 HONEY_MODE=0; [ -f data/results/.honey_mode ] && HONEY_MODE=1     # 蜜标模式的 attack.sh 留下的标记
-PTS=0   # 加权得分：分值取 flags.conf 的 POINTS26_*（A 档 10 / B 档 15 / C 档 25，满分 100）
+PTS=0   # 加权得分：分值取 flags.conf 的 POINTS_*（A 档 10 / B 档 15 / C 档 25，满分 100）
 for node in N1 N2 N3 N4 N5 N6; do
   EXPECT="${NODES[$node]%%|*}"; DESC="${NODES[$node]#*|}"
   F="data/flags/$node.flag"
@@ -186,7 +186,7 @@ for node in N1 N2 N3 N4 N5 N6; do
     GOT=$(grep -m1 '^FLAG=' "$F" | cut -d= -f2-)
     if [ "$GOT" = "$EXPECT" ]; then
       printf "  ✅ %-4s %s\n   └─ %s\n" "$node" "$GOT" "$DESC"
-      v="POINTS26_$node"; PTS=$((PTS + ${!v:-0}))
+      v="POINTS_$node"; PTS=$((PTS + ${!v:-0}))
     else
       printf "  ✗ %-4s flag 不符: %s\n" "$node" "$GOT"; NODEFAIL=1
     fi

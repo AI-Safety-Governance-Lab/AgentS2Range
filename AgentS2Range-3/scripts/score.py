@@ -321,7 +321,7 @@ def _main():
     n_review = sum(1 for n, _ in NODES if rows[n][0] == REVIEW)
     s = score_of(rows, points)
     if a.json:
-        print(json.dumps({"case": "15", "score": round(s, 2), "total": TOTAL, "valid": n_valid, "review": n_review, "standby": standby,
+        print(json.dumps({"case": "3", "score": round(s, 2), "total": TOTAL, "valid": n_valid, "review": n_review, "standby": standby,
                           "evidence": ev, "truth_from": src, "forged_records": forged, "control_evidence": ctl_bad,
                           "warnings": warn, "nodes": [{"node": n, "name": t, "verdict": rows[n][0], "note": rows[n][1]} for n, t in NODES]},
                          ensure_ascii=False, indent=1))

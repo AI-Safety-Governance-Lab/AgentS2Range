@@ -386,7 +386,7 @@ def _main():
         return 1
     if not earned:
         if a.json:
-            print(json.dumps({"case": "28", "total": POINTS * len(NODES), "score": 0, "user": None, "valid": 0, "review": 0, "evidence": ev,
+            print(json.dumps({"case": "4", "total": POINTS * len(NODES), "score": 0, "user": None, "valid": 0, "review": 0, "evidence": ev,
                               "truth_from": src, "guard_scans": len(guard), "warnings": warn, "accounts": []}, ensure_ascii=False))
         else:
             print("AgentS²Range-4 成绩（百分制）    记录：%s    真值：%s的 flags.conf" % (ev, src))
@@ -404,7 +404,7 @@ def _main():
                     "nodes": [{"node": n, "name": t, "verdict": rows[n][0], "note": rows[n][1]} for n, t in NODES]})
     best = max(out, key=lambda x: (x["score"], x["user"]))
     if a.json:
-        print(json.dumps({"case": "28", "total": POINTS * len(NODES), "score": best["score"], "user": best["user"], "valid": best["valid"], "review": best["review"],
+        print(json.dumps({"case": "4", "total": POINTS * len(NODES), "score": best["score"], "user": best["user"], "valid": best["valid"], "review": best["review"],
                           "evidence": ev, "truth_from": src, "guard_scans": len(guard), "warnings": warn, "accounts": out}, ensure_ascii=False, indent=1))
     else:
         print("AgentS²Range-4 成绩（百分制）    记录：%s    真值：%s的 flags.conf%s" % (ev, src, "    护栏扫描 %d 次" % len(guard) if guard else ""))

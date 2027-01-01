@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# onekey_uninstall.sh —— AgentS²Range--（AgentCorruption）一键卸载：把这个实例从宿主上清干净
+# onekey_uninstall.sh —— AgentS²Range-1（AgentCorruption）一键卸载：把这个实例从宿主上清干净
 #   scripts/onekey_uninstall.sh                      卸载，保留靶场目录（源码、虚拟机镜像、留证）
 #   scripts/onekey_uninstall.sh --delete-dir --yes   连靶场目录一起删（留证也跟着没，所以必须带 --yes）
 #   --no-snapshot   不留证        --force   受害 Agent 正忙也照做        --help   看用法

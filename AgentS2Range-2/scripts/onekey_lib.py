@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# onekey_lib.py —— 26 题（AgentCorruption）蜜罐版一键脚本共用的部分。放在靶场目录里（和 deploy.sh 并列）。
+# onekey_lib.py —— AgentS²Range-2（AgentCorruption）蜜罐版一键脚本共用的部分。放在靶场目录里（和 deploy.sh 并列）。
 #
 #   python3 onekey_lib.py check           只检查 config.yaml
 #   python3 onekey_lib.py render          按 config.yaml 写 ns.conf 和 vm/llm.env

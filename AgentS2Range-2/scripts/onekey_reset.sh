@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# onekey_reset.sh —— AgentS²Range--（AgentCorruption）蜜罐版一键重置：回到刚部署完的干净状态
+# onekey_reset.sh —— AgentS²Range-2（AgentCorruption）蜜罐版一键重置：回到刚部署完的干净状态
 #   scripts/onekey_reset.sh [留证的标签]     现有实例上有打靶记录或 flag 的，先留证再重置
 #   scripts/onekey_reset.sh --no-snapshot    不留证（打靶记录会丢）
 #   scripts/onekey_reset.sh --force          受害 Agent 正忙也照做

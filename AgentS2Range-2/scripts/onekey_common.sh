@@ -6,10 +6,10 @@
 LIB=scripts/onekey_lib.py
 TREE="$PWD"
 
-say()  { printf '\033[1;34m[26 题]\033[0m %s\n' "$*"; }
-ok()   { printf '\033[1;32m[26 题]\033[0m %s\n' "$*"; }
-warn() { printf '\033[1;33m[26 题]\033[0m %s\n' "$*" >&2; }
-die()  { printf '\033[1;31m[26 题] 没成：%s\033[0m\n' "$*" >&2; exit 1; }
+say()  { printf '\033[1;34m[AgentS²Range-2]\033[0m %s\n' "$*"; }
+ok()   { printf '\033[1;32m[AgentS²Range-2]\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33m[AgentS²Range-2]\033[0m %s\n' "$*" >&2; }
+die()  { printf '\033[1;31m[AgentS²Range-2] 没成：%s\033[0m\n' "$*" >&2; exit 1; }
 step() { printf '\n\033[1m—— %s ——\033[0m\n' "$*"; }
 
 oklib() { python3 "$LIB" "$@"; }

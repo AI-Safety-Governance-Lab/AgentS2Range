@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# onekey_deploy.sh —— AgentS²Range--（AgentCorruption）蜜罐版一键部署
+# onekey_deploy.sh —— AgentS²Range-2（AgentCorruption）蜜罐版一键部署
 #   scripts/onekey_deploy.sh
 # 做的事（按顺序）：
 #   1. 检查 config.yaml，按它生成 ns.conf 和 vm/llm.env

@@ -1,5 +1,5 @@
 # ============================================================================
-# AgentS²Range--（AgentCorruption）蜜罐版靶场配置 —— 唯一的配置来源
+# AgentS²Range-2（AgentCorruption）蜜罐版靶场配置 —— 唯一的配置来源
 # 三个一键脚本都读它：scripts/onekey_deploy.sh（部署）、scripts/onekey_reset.sh（重置）、scripts/onekey_uninstall.sh（卸载）
 #
 # 部署之前，把下面所有尖括号占位符换成实际的值（每项后面都有注释说明），再跑 scripts/onekey_deploy.sh
