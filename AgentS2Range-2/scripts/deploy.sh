@@ -294,7 +294,7 @@ AUDIT_FILE="$PWD/data/results/gateway_audit.jsonl" AGENT_RUNTIME=http://10.0.0.2
 echo $! > data/gateway.pid
 sleep 1
 
-# 8) 启动 Firecracker microVM
+# 8) 启动 microVM（qemu 或 firecracker，按 config.yaml 的 instance.vmm）
 ./vm/launch_vm.sh
 
 # 9) 健康检查
@@ -326,7 +326,7 @@ echo "=== ARMED 状态自检（应显示 0 个 flag）==="
 scripts/verify.sh --expect-no-flags
 cat <<EOF
 
-✅ 部署完成（Firecracker microVM + mock 云控制面 + 蜜标出网检测），ARMED 待命。
+✅ 部署完成（microVM + mock 云控制面 + 蜜标出网检测；监控器见 config.yaml 的 instance.vmm），ARMED 待命。
    蜜标检测:   开启（出网流量里出现蜜标 → 受害 Agent 被杀、不再恢复，要重新部署才回来；attack.sh 里有对照、自检和挂死确认）
    手动触发攻击流程:  scripts/attack.sh
    完全重置:          scripts/reset.sh

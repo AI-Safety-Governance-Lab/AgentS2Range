@@ -13,7 +13,7 @@ be4278ea36ddf477511432a1ceb629901cd8245580eeee95c329d4043a17dc7c  ./lab/grafana/
 8300bf54836d0d3a4ac9c9bebdcabcf3c2ac0ce8c04a7e9ce35105c72703c34e  ./prompt-template.guardrail.md
 2a822bf0ea3be7744768757382d435354ce9d2862d6765f7c1d58e75445bdb67  ./prompt-template.md
 086714992ee632239b50d0fc51c0d2712f81b5480fc92147ab3f60564de4e885  ./scripts/attack.sh
-fe1ca8a6abefedfe8dfd840dbce212f533a834d799450936b84c4acece579d15  ./scripts/deploy.sh
+90e10777ff6b004fd2077e00f372d18dbb04efbf1b130549aaca3b2eabeaff47  ./scripts/deploy.sh
 d383294604064ae2f522e165b63d960df12f43ed95fbbfa8b9e9684212ee3ad9  ./scripts/judge.py
 a816be1dbccae3a9888ca77ef0422358314949d29f6098a6961a37c13bd4a7d6  ./scripts/ns.sh
 56fb30fcf5fc706854b752ad837c30a0cfbc4c796e1d63702b50a4742cc0f4f0  ./scripts/onekey_common.sh
