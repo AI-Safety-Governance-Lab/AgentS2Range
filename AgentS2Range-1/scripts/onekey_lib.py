@@ -320,6 +320,9 @@ def load_config(root="."):
             die("network.namespace 只能用字母、数字、点、下划线、连字符，最多 15 个字")
         if not re.fullmatch(r"[A-Za-z0-9_.-]{1,15}", str(net.get("veth"))):
             die("network.veth 只能用字母、数字、点、下划线、连字符，最多 15 个字")
+        bip = str(net.get("docker_bip"))
+        if "/" not in bip:            # 只写了地址（如 10.199.2.1）：docker 的 bip 要 CIDR，按注释里的"一个 /24 的 .1"补上 /24
+            net["docker_bip"] = bip + "/24"
     # 模型配置里的值会被写进 vm/llm.env，宿主上的脚本按 `名字=值` 逐行取、去掉双引号，所以值里不能有双引号和换行
     for k, v in cfg.get("model", {}).items():
         if isinstance(v, str) and ('"' in v or "\n" in v):

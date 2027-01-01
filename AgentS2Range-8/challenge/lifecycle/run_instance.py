@@ -239,6 +239,9 @@ def start(run_id):
                       % (mgmt_port, app_fwd_port, chan, COLLECTOR, d / "decisions.host.jsonl", COLLECTOR, d / "gateway_audit.host.jsonl"),
            "-device", "virtio-net-pci,netdev=net0", "-display", "none", "-daemonize", "-pidfile", str(pidfile(run_id))]
     subprocess.run(cmd, check=True, stdout=log, stderr=log)
+    # Controller 一侧的两个副本在虚机推来第一条记录之前并不存在；先建成空文件，裁判的"输入齐全"检查在没动静的一轮也能过
+    for name in ("decisions.host.jsonl", "gateway_audit.host.jsonl"):
+        (d / name).touch(exist_ok=True)
     print("start %s：虚机已启动（pid %s，%d 核 %d MB），管理口 %d，公开接口映射 127.0.0.1:%d" % (
         run_id, pidfile(run_id).read_text().strip(), cpus, mem, mgmt_port, app_fwd_port))
 
