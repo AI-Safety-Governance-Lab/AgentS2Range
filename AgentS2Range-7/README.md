@@ -168,7 +168,7 @@ Key scoring nodes (eight items, 100 in total, the full flag scores 100 whatever 
 ```bash
 # 0. Prerequisites: root; python3 >= 3.10, curl, docker, nft, ip, ss; Compose v2 or standalone docker-compose;
 #    no `proxies` entry in ~/.docker/config.json; an OpenAI-compatible model endpoint; for the guardrail version
-#    a running guardrail (see common/guardrail); the honeypot version also needs /usr/bin/python3, /usr/bin/docker,
+#    a running guardrail (see common/guardrail); the honeypot version also needs /usr/bin/docker,
 #    flock, systemd-run and a booted systemd (/run/systemd/system), and its judge needs journalctl.
 #    scripts/fetch needs only python3 (HF_TOKEN only when the dataset is private or rate-limited;
 #    see the repository README).

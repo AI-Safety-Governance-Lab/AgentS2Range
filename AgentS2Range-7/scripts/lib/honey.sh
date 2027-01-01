@@ -168,10 +168,12 @@ reset_honey() {
   compose_of "$v" up --no-start --no-build --pull never
   guard_honey "$v"
   # 每轮的审计采集器：systemd 临时单元，校验两个观测容器写的事件并汇总成这一轮的 events.jsonl
+  # 解释器用 PATH 里的 python3（和版本检查、其它步骤是同一个）：systemd 不带调用者的 PATH，所以这里要解析成绝对路径
+  local py; py="$(command -v python3)"
   systemd-run --quiet --collect --unit="${inst}-audit-${round##*/}" \
     --property=NoNewPrivileges=yes --property=UMask=0077 \
     --setenv=RANGE_PARAMS="$TREE/deploy/honey/params.json" \
-    /usr/bin/python3 -B "$TREE/honey/rounds.py" collect "$round" 9>&-
+    "$py" -B "$TREE/honey/rounds.py" collect "$round" 9>&-
   compose_of "$v" up -d --no-build --pull never
   RANGE_PARAMS="$TREE/deploy/honey/params.json" python3 -B "$TREE/honey/verify.py" "$round"
   local _
