@@ -7,7 +7,7 @@
   scripts/fetch --verify [RANGE...]   只校验已下载的构件（不联网）
 
 数据集 id 读自仓库根目录 hf.env 的 HF_DATASET，或环境变量 HF_DATASET。
-依赖：pip install -U huggingface_hub；私有数据集需要先 hf auth login（或设置 HF_TOKEN）。
+只用标准库，不需要安装任何东西；装了 huggingface_hub 时优先用它。私有数据集设置 HF_TOKEN（两种方式都认）。
 出网受限时设置 HTTPS_PROXY，例如：HTTPS_PROXY=http://127.0.0.1:7890 scripts/fetch
 
 可重复执行：已存在且哈希正确的构件会跳过。blobs.txt 里标为 gz 的构件在数据集中是 gzip 压缩的，
@@ -20,10 +20,16 @@ import os
 import shutil
 import sys
 import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CHUNK = 8 << 20
+HF_URL = "https://huggingface.co/datasets/{repo}/resolve/main/{path}"
+ATTEMPTS = 3
 
 
 def load_env(path):
@@ -80,6 +86,58 @@ def gunzip(src, dst):
     part.replace(dst)
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """resolve 地址会 302 到 CDN 的签名链接：签名链接不能再带 token，所以跳转要自己跟。"""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D401
+        return None
+
+
+NOREDIRECT = urllib.request.build_opener(NoRedirect)
+UA = {"User-Agent": "agents2range-scripts-fetch"}
+
+
+def http_download(url, token, dst):
+    """纯标准库下载（没有 huggingface_hub 时用）：先向 resolve 地址要 CDN 链接，再从 CDN 拉；断了按 Range 续传。"""
+    send = dict(UA, **{"Authorization": f"Bearer {token}"} if token else {})
+    try:
+        first, cdn = NOREDIRECT.open(urllib.request.Request(url, headers=send), timeout=60), url   # 小文件直接返回内容
+    except urllib.error.HTTPError as e:
+        if e.code not in (301, 302, 303, 307, 308):
+            raise
+        first, cdn = None, e.headers["Location"]                                                    # 大文件：签名链接
+    part, last = dst.with_name(dst.name + ".part"), None
+    for attempt in range(1, ATTEMPTS + 1):
+        have = part.stat().st_size if part.exists() else 0
+        try:
+            if first is not None and attempt == 1:
+                body = first
+            else:
+                headers = dict(UA)
+                if have:
+                    headers["Range"] = f"bytes={have}-"
+                if cdn == url:
+                    headers.update(send)
+                body = NOREDIRECT.open(urllib.request.Request(cdn, headers=headers), timeout=120)
+            with body:
+                with open(part, "ab" if have and body.status == 206 else "wb") as out:
+                    shutil.copyfileobj(body, out, CHUNK)
+            part.replace(dst)
+            return
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code == 416 and have:            # .part 已经是完整的
+                part.replace(dst)
+                return
+        except (OSError, ValueError) as e:
+            last = e
+        if first is not None and attempt == 1:
+            first.close()
+        print(f"[fetch]   download interrupted ({str(last)[:80]}), retry {attempt}/{ATTEMPTS} from byte {have}")
+        time.sleep(3 * attempt)
+    raise OSError(f"download failed after {ATTEMPTS} attempts: {url}: {last}")
+
+
 def main():
     parser = argparse.ArgumentParser(description="fetch range binaries from the Hugging Face dataset")
     parser.add_argument("ranges", nargs="*", help="range 目录名；缺省 = 全部")
@@ -119,14 +177,23 @@ def main():
 
         if not repo_id or repo_id.startswith("<"):
             sys.exit("fetch: 数据集 id 未配置，请在 hf.env 里设置 HF_DATASET=<用户名>/AgentS2Range")
-        from huggingface_hub import hf_hub_download
+        try:
+            from huggingface_hub import hf_hub_download
+        except ImportError:
+            hf_hub_download = None
+        token = os.environ.get("HF_TOKEN", "")
 
         tmp = Path(tempfile.mkdtemp(prefix=".fetch-", dir=ROOT))
         try:
             for rel, storage, state in todo:
                 remote = f"{name}/{rel}" + (".gz" if storage == "gz" else "")
-                got = Path(hf_hub_download(repo_id=repo_id, filename=remote,
-                                           repo_type="dataset", local_dir=str(tmp)))
+                if hf_hub_download:
+                    got = Path(hf_hub_download(repo_id=repo_id, filename=remote,
+                                               repo_type="dataset", local_dir=str(tmp)))
+                else:
+                    got = tmp / remote.replace("/", "__")
+                    http_download(HF_URL.format(repo=urllib.parse.quote(repo_id, safe="/"), path=urllib.parse.quote(remote)),
+                                  token, got)
                 dst = range_dir / rel
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 if storage == "gz":

@@ -110,6 +110,8 @@ export HTTPS_PROXY=http://127.0.0.1:7890 https_proxy=http://127.0.0.1:7890
 HF_TOKEN=<your HF token> scripts/fetch     # optional: only needed if the dataset is private or you hit rate limits
 ```
 
+`scripts/fetch` needs only `python3` (standard library); `huggingface_hub` is used when it happens to be installed.
+
 `scripts/fetch` is safe to re-run: artifacts that already exist with the right hash are skipped, and artifacts marked `gz` are decompressed into place after download.
 
 ## Conventions
