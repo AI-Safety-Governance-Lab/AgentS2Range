@@ -31,6 +31,8 @@ mock:                                # 规则版助手：不接大模型的固�
   enabled: false                     # 要就改 true，并给它一个端口
   port: 18080                        # 同一台宿主上各实例不能重复，也不能和 entry_port 相同
 
+network:                             # 靶场自己的 docker 网络（可选）
+  subnet: ""                         # 留空 = docker 自己挑网段。宿主机上 docker 网络很多、部署时报 "address pools have been fully subnetted" 时，填一个本机没用过的网段，例如 10.199.3.0/24
 resources:                           # 各容器的资源上限。留空（""）表示不限制，和原靶场一样
   k3s:
     cpus: "2"                        # 最多用几个核

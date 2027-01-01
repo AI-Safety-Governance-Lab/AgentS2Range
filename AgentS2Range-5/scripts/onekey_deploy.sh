@@ -61,7 +61,7 @@ port_check
 oklib render
 
 step "起容器（k3s、Gitea、运维助手）"
-up
+up || die "容器没起来"
 
 step "等集群、种子和助手就绪"
 k3s_prepare

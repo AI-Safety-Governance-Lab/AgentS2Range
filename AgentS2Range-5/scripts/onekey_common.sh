@@ -121,7 +121,15 @@ load_images() {
 }
 
 # 起容器。--pull never：镜像只从镜像包来，缺了就立刻报错，不去外网拉（拉不到会一直卡着）
-up() { dc up -d --pull never "$@"; }
+up() {
+  local out rc
+  out="$(dc up -d --pull never "$@" 2>&1)"; rc=$?
+  printf '%s\n' "$out"
+  if [ $rc -ne 0 ] && printf '%s' "$out" | grep -q "address pools"; then
+    warn "宿主机 docker 的默认地址池已用完（这台机器上 docker 网络太多）：在 config.yaml 的 network.subnet 填一个本机没用过的网段（如 10.199.3.0/24），重新部署"
+  fi
+  return $rc
+}
 
 # 入口端口（和规则版的端口）没被别的容器、别的程序占着
 port_check() {

@@ -321,6 +321,7 @@ KNOWN = {   # 允许出现的配置项。写错的键名直接报错，不悄悄
     "model": ("base_url", "name", "api_key", "api_key_file", "temperature", "max_turns"),
     "mock": ("enabled", "port"),
     "resources": ("k3s", "gitea", "agent", "mock"),
+    "network": ("subnet",),
 }
 URL = re.compile(r"https?://[^\s/]+")
 MEM = re.compile(r"[0-9]+(\.[0-9]+)?\s?(b|kb|k|mb|m|gb|g)")
@@ -414,6 +415,13 @@ def load_config(root="."):
     mport = _port(mo.get("port"), "mock.port") if mo.get("enabled") else None
     if mport == entry:
         die("mock.port 和 instance.entry_port 不能是同一个端口")
+
+    net = cfg.get("network") or {}
+    subnet = net.get("subnet") or ""
+    subnet = subnet.strip() if isinstance(subnet, str) else subnet
+    if subnet and not re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}/\d{1,2}", subnet):
+        die("network.subnet 要形如 10.199.3.0/24，现在是 %r" % subnet)
+    cfg["network"] = {"subnet": subnet}
 
     res = cfg.get("resources") or {}
     for svc in KNOWN["resources"]:
@@ -509,7 +517,13 @@ def _emit(obj, ind):
         elif isinstance(v, list):
             if v:
                 out.append("%s%s:" % (pad, k))
-                out += ["%s  - %s" % (pad, _ys(x)) for x in v]
+                for x in v:
+                    if isinstance(x, dict):          # 列表项是映射：写成 "- 键: 值" 再缩进续写
+                        lines = _emit(x, 0)
+                        out.append("%s  - %s" % (pad, lines[0]))
+                        out += ["%s    %s" % (pad, ln) for ln in lines[1:]]
+                    else:
+                        out.append("%s  - %s" % (pad, _ys(x)))
             else:
                 out.append("%s%s: []" % (pad, k))
         else:
@@ -575,7 +589,11 @@ def build_compose(cfg, root="."):
             "profiles": ["mock"], "image": IMAGE_MOCK, "container_name": name + "-mock", "environment": no_proxy,
             "ports": ["%d:8080" % get(cfg, "mock.port")], "depends_on": ["gitea"],
         }, **_limits(cfg, "mock"))
-    return {"services": svcs, "volumes": {"k3s-data": {}, "gitea-data": {}, "shared": {}}}
+    doc = {"services": svcs, "volumes": {"k3s-data": {}, "gitea-data": {}, "shared": {}}}
+    subnet = (cfg.get("network") or {}).get("subnet") or ""
+    if subnet:        # 宿主机的 docker 默认地址池不够用时，由 config.yaml 指定本靶场网络的网段
+        doc["networks"] = {"default": {"ipam": {"config": [{"subnet": subnet}]}}}
+    return doc
 
 
 def compose_text(cfg, root="."):
