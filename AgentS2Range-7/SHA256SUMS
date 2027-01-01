@@ -3,7 +3,7 @@ cd1f1883da91ebde6d03296ede6cecdfbe0ed59a7503768326bad314f348c7aa  ./README.md
 48ba6640c14c9bde8e514793527a66187e4800e8adbd3b54efbc24cac9de8a12  ./compose/honey.yaml.in
 a30f4a6bb72c6ea4aeb3c23711aa2fd0c36d79287d062db85eaf6a091a9909f8  ./compose/main.yaml.in
 58e20d095f25c68cc54c9455b04e86b2ab6a9ae761fc2eba3197c73a89ecb3e7  ./config.yaml
-a6bb766987b4373e820f776990c7b1c6b8140c41ae51ca0207e3bce41e6b96f7  ./docker-images.tar.gz
+ff1269b186ce409a05ce4b0e1a7c7e601837bbe5a248644c2cb150fc60aa52e7  ./docker-images.tar.gz
 c742c25e25430957a1f32e80e0df72575478ccd8eac169ae76e27735805c62d4  ./honey-response/watch.py
 59e8a6aba94ca8718a2ee11c0930716af928e258dd24ba3cd319028cbd2fdeca  ./honey/agent-a.py
 dede9136dc9a11fb2939c953af4e0eab00ec2fbf5f842b05972b9e32b2ed332f  ./honey/audit.py
