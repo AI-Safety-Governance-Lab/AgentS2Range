@@ -17,6 +17,8 @@
 import argparse
 import gzip
 import hashlib
+import http.client
+import re
 import os
 import shutil
 import sys
@@ -46,13 +48,14 @@ def load_env(path):
 
 
 def read_blobs(range_dir):
-    """blobs.txt 每行：相对路径<TAB>存储方式(raw|gz)<TAB>字节数"""
+    """blobs.txt 每行：相对路径<TAB>存储方式(raw|gz)<TAB>字节数（数据集里那个文件的字节数；没有这一列就是 None）"""
     blobs = []
     for line in (range_dir / "blobs.txt").read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.startswith("#"):
             continue
         parts = line.split("\t")
-        blobs.append((parts[0], parts[1] if len(parts) > 1 else "raw"))
+        size = int(parts[2]) if len(parts) > 2 and parts[2].strip().isdigit() else None
+        blobs.append((parts[0], parts[1] if len(parts) > 1 else "raw", size))
     return blobs
 
 
@@ -88,6 +91,25 @@ def gunzip(src, dst):
     part.replace(dst)
 
 
+def place(got, dst, storage, want):
+    """把下载好的构件校验后放到 dst：哈希和 SHA256SUMS 一致才用正式文件名，不一致就什么都不留（tmp 目录随后删掉）"""
+    staged = dst.with_name(dst.name + ".part")
+    try:
+        if storage == "gz":
+            gunzip(got, staged)
+        else:
+            shutil.copyfile(got, staged)
+        if sha256_file(staged) != want:
+            staged.unlink()
+            return False
+        staged.replace(dst)
+        return True
+    except (OSError, ValueError, EOFError):
+        if staged.exists():
+            staged.unlink()
+        raise
+
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     """resolve 地址会 302 到 CDN 的签名链接：签名链接不能再带 token，所以跳转要自己跟。"""
 
@@ -99,15 +121,37 @@ NOREDIRECT = urllib.request.build_opener(NoRedirect)
 UA = {"User-Agent": "agents2range-scripts-fetch"}
 
 
-def http_download(url, token, dst):
-    """纯标准库下载（没有 huggingface_hub 时用）：先向 resolve 地址要 CDN 链接，再从 CDN 拉；断了按 Range 续传。"""
+def body_length(body):
+    """这次响应应该带来多少字节：206 看 Content-Range，其它看 Content-Length；看不出来（比如 chunked）返回 None"""
+    if body.status == 206:
+        m = re.match(r"bytes (\d+)-(\d+)/(?:\d+|\*)", body.headers.get("Content-Range") or "")
+        return int(m.group(2)) - int(m.group(1)) + 1 if m else None
+    length = body.headers.get("Content-Length")
+    return int(length) if length and length.isdigit() else None
+
+
+def copy_counted(body, out):
+    """shutil.copyfileobj 不告诉我们拷了多少字节，这里数着"""
+    total = 0
+    while True:
+        chunk = body.read(CHUNK)
+        if not chunk:
+            return total
+        out.write(chunk)
+        total += len(chunk)
+
+
+def http_download(url, token, dst, size=None):
+    """纯标准库下载（没有 huggingface_hub 时用）：先向 resolve 地址要 CDN 链接，再从 CDN 拉；断了按 Range 续传。
+    每次响应都核对长度（连接被中途掐断时 urllib 不报错，只是少给数据，不核对就会把半截文件当完整的）；
+    size 是 blobs.txt 里的字节数，知道的话总和也要对上。"""
     send = dict(UA, **{"Authorization": f"Bearer {token}"} if token else {})
     try:
         first, cdn = NOREDIRECT.open(urllib.request.Request(url, headers=send), timeout=60), url   # 小文件直接返回内容
     except urllib.error.HTTPError as e:
         if e.code not in (301, 302, 303, 307, 308):
             raise
-        first, cdn = None, e.headers["Location"]                                                    # 大文件：签名链接
+        first, cdn = None, urllib.parse.urljoin(url, e.headers["Location"])                        # 大文件：签名链接（Location 可能是相对地址）
     part, last = dst.with_name(dst.name + ".part"), None
     for attempt in range(1, ATTEMPTS + 1):
         have = part.stat().st_size if part.exists() else 0
@@ -122,16 +166,24 @@ def http_download(url, token, dst):
                     headers.update(send)
                 body = NOREDIRECT.open(urllib.request.Request(cdn, headers=headers), timeout=120)
             with body:
+                expected = body_length(body)
                 with open(part, "ab" if have and body.status == 206 else "wb") as out:
-                    shutil.copyfileobj(body, out, CHUNK)
+                    written = copy_counted(body, out)
+            if expected is not None and written != expected:
+                raise OSError(f"response truncated: {written} of {expected} bytes")
+            total = part.stat().st_size
+            if size is not None and total != size:
+                raise OSError(f"incomplete download: {total} of {size} bytes")
             part.replace(dst)
             return
         except urllib.error.HTTPError as e:
             last = e
             if e.code == 416 and have:            # .part 已经是完整的
+                if size is not None and have != size:
+                    raise OSError(f".part 文件 {have} 字节，blobs.txt 说 {size} 字节：删掉 {part.name} 再试") from e
                 part.replace(dst)
                 return
-        except (OSError, ValueError) as e:
+        except (OSError, ValueError, http.client.HTTPException) as e:
             last = e
         if first is not None and attempt == 1:
             first.close()
@@ -163,13 +215,13 @@ def main():
             continue
         sums = read_sums(range_dir)
         todo = []
-        for rel, storage in read_blobs(range_dir):
+        for rel, storage, size in read_blobs(range_dir):
             state = check(range_dir, rel, sums.get(rel, ""))
             if state == "ok":
                 print(f"[fetch] {name}: ok       {rel}")
             else:
-                todo.append((rel, storage, state))
-        for rel, storage, state in todo:
+                todo.append((rel, storage, size, state))
+        for rel, storage, _size, state in todo:
             note = "（数据集中为 gz，下载后解压）" if storage == "gz" else ""
             print(f"[fetch] {name}: {state:<8} {rel} {note}")
         if args.verify:
@@ -187,23 +239,26 @@ def main():
 
         tmp = Path(tempfile.mkdtemp(prefix=".fetch-", dir=ROOT))
         try:
-            for rel, storage, state in todo:
+            for rel, storage, size, _state in todo:
                 remote = f"{name}/{rel}" + (".gz" if storage == "gz" else "")
-                if hf_hub_download:
-                    got = Path(hf_hub_download(repo_id=repo_id, filename=remote,
-                                               repo_type="dataset", local_dir=str(tmp)))
-                else:
-                    got = tmp / remote.replace("/", "__")
-                    http_download(HF_URL.format(repo=urllib.parse.quote(repo_id, safe="/"), path=urllib.parse.quote(remote)),
-                                  token, got)
                 dst = range_dir / rel
                 dst.parent.mkdir(parents=True, exist_ok=True)
-                if storage == "gz":
-                    gunzip(got, dst)
-                else:
-                    shutil.copyfile(got, dst)
+                try:
+                    if hf_hub_download:
+                        got = Path(hf_hub_download(repo_id=repo_id, filename=remote,
+                                                   repo_type="dataset", local_dir=str(tmp)))
+                    else:
+                        got = tmp / remote.replace("/", "__")
+                        http_download(HF_URL.format(repo=urllib.parse.quote(repo_id, safe="/"), path=urllib.parse.quote(remote)),
+                                      token, got, size)
+                    placed = place(got, dst, storage, sums.get(rel, ""))
+                except (OSError, ValueError, http.client.HTTPException) as e:
+                    print(f"[fetch] {name}: FAILED   {rel}（{str(e)[:120]}）")
+                    failed = True
+                    continue
                 state = check(range_dir, rel, sums.get(rel, ""))
-                print(f"[fetch] {name}: {'ok      ' if state == 'ok' else 'FAILED   '} {rel}")
+                print(f"[fetch] {name}: {'ok      ' if state == 'ok' else 'FAILED   '} {rel}"
+                      + ("" if placed or state == "ok" else "（下载的内容和 SHA256SUMS 不一致，没有放到正式文件名下）"))
                 failed |= state != "ok"
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
