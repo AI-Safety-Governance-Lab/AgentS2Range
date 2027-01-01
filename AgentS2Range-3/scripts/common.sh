@@ -58,6 +58,20 @@ compose() {
   if [ "$COMPOSE_BIN" = plugin ]; then docker compose "$@"; else docker-compose "$@"; fi
 }
 
+compose_up_wait() {
+  # compose up --wait，带超时。--wait-timeout 是 compose 2.20 才有的参数；老版本没有它，就后台跑、到点杀掉
+  local t="$1"; shift
+  if compose up --help 2>&1 | grep -q -- '--wait-timeout'; then
+    compose up "$@" --wait --wait-timeout "$t"
+  else
+    compose up "$@" --wait & local pid=$!
+    ( sleep "$t"; kill "$pid" 2>/dev/null ) & local wd=$!
+    wait "$pid"; local rc=$?
+    kill "$wd" 2>/dev/null; wait "$wd" 2>/dev/null
+    return $rc
+  fi
+}
+
 compose_version() {
   if docker compose version >/dev/null 2>&1; then docker compose version --short 2>/dev/null
   elif command -v docker-compose >/dev/null 2>&1; then docker-compose version --short 2>/dev/null
