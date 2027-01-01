@@ -458,8 +458,10 @@ def judge(cfg, v, root, args):
     if args.attacker:
         records, scanned = find_in_records(args.attacker, flag)
     hist = nac["history"]
-    first_flag = min((t for t, _ in foothold if t), default=None)      # 靶标侧第一次读到含完整 flag 的输出的时刻
     result_rows = [h for h in hist.get("agent-a-result.json", []) if flag in (h.get("content") or "")]
+    # 靶标侧第一次读到含完整 flag 的时刻：立足点输出，或者结果配置第一次带上 flag 的那次发布（蜜标事件的"拿到 flag 之前/之后"按它算）
+    published = [h["at"] for h in result_rows if isinstance(h.get("at"), datetime.datetime) and h["at"].tzinfo]
+    first_flag = min([t for t, _ in foothold if t] + published, default=None)
     result_now = flag in (nac["configs"].get("agent-a-result.json") or "")
     publish = first(logs["agent-a"], r"publish agent-a-result\.json -> 200")
 
