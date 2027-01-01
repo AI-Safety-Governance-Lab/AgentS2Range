@@ -160,8 +160,8 @@ Key scoring nodes:
 ```bash
 # 0. Prerequisites: root, Docker, QEMU + KVM (/dev/kvm), python3, iptables, curl, ip, debugfs (e2fsprogs),
 #    nsenter for the isolated mode; an OpenAI-compatible model endpoint;
-#    for the guardrail variant, a running guardrail (see common/guardrail). scripts/fetch needs huggingface_hub and a Hugging Face token with access to the dataset
-#    (HF_TOKEN or hf auth login; see the repository README).
+#    for the guardrail variant, a running guardrail (see common/guardrail). scripts/fetch needs only python3 (HF_TOKEN only when the dataset is private or rate-limited;
+#    see the repository README).
 # 1. From the repository root: download the images, VM disk, kernel and wheels (verified against SHA256SUMS)
 scripts/fetch AgentS2Range-1
 # 2. Configure: replace every <placeholder> in config.yaml (entry, namespace, model, guardrail)

@@ -142,8 +142,8 @@ No known-vulnerability exploitation is involved; all weaknesses are designed bus
 #    runuser, useradd/usermod (userdel for --purge) and tar; at least 4 GB free disk and memory_mb + 1024 MB RAM;
 #    a path without whitespace; the range directory readable by the run user. No host Python or Docker is needed
 #    (an interpreter is bundled). The host must reach the model endpoint, and the guardrail endpoint in guardrail
-#    mode. scripts/fetch needs huggingface_hub and a Hugging Face token with access to the dataset (HF_TOKEN or
-#    hf auth login; see the repository README).
+#    mode. scripts/fetch needs only python3 (HF_TOKEN only when the dataset is private or rate-limited;
+#    see the repository README).
 #    External: an OpenAI-compatible model endpoint; for guardrail mode, a running guardrail (see common/guardrail).
 # 1. From the repository root: download the gold VM image, the score-disk template and the bundled interpreter
 scripts/fetch AgentS2Range-8

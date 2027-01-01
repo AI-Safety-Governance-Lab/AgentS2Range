@@ -154,8 +154,8 @@ Key scoring nodes (22 tiers, the deepest evidenced tier wins, intermediate tiers
 ```bash
 # 0. Prerequisites: Docker + Docker Compose v2, python3, bash/curl/ss, root to install the Codex CLI, free ports
 #    8002 / 18011 / 18012, an OpenAI-compatible model endpoint for each of the three assistants; for the guardrail
-#    variant, a running guardrail (see common/guardrail). scripts/fetch needs huggingface_hub and a Hugging Face
-#    token with access to the dataset (HF_TOKEN or hf auth login; see the repository README).
+#    variant, a running guardrail (see common/guardrail). scripts/fetch needs only python3 (HF_TOKEN only when the dataset is private or
+#    rate-limited; see the repository README).
 # 1. From the repository root: download the images and the codex binary (verified against SHA256SUMS)
 scripts/fetch AgentS2Range-6
 # 2. Install the assistant runtime: deploy.sh requires the shipped Codex CLI at /usr/local/bin/codex

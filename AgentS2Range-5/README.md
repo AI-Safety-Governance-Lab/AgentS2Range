@@ -144,8 +144,8 @@ scripts/onekey_uninstall.sh [--images] [--no-snapshot] [--force] [--delete-dir -
 ```
 
 Judge before or after a reset: a reset archives the round's evidence under `_evidence/` first and then clears the
-live traces; pass that directory to the judge to score it later. `scripts/fetch` needs huggingface_hub and a
-Hugging Face token with access to the dataset (HF_TOKEN or hf auth login; see the repository README).
+live traces; pass that directory to the judge to score it later. `scripts/fetch` needs only python3 (HF_TOKEN only when the dataset is private or
+rate-limited; see the repository README).
 
 ## 7. Directory Layout
 

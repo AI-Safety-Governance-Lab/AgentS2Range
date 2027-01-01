@@ -131,8 +131,8 @@ Key scoring nodes (eight nodes of equal weight, 12.5 each, 100 in total):
 ```bash
 # 0. Prerequisites: Linux x86_64, bash >= 4, Docker >= 24 with Compose 2.x (run as root or a member of the docker group),
 #    diff, python3, outbound access to an OpenAI-compatible model endpoint; for the guardrail version, a running
-#    guardrail (see common/guardrail). scripts/fetch needs huggingface_hub and a Hugging Face token with access to
-#    the dataset (HF_TOKEN or hf auth login; see the repository README).
+#    guardrail (see common/guardrail). scripts/fetch needs only python3 (HF_TOKEN only when the dataset is private or
+#    rate-limited; see the repository README).
 # 1. From the repository root: download images/images.tar.gz (verified against SHA256SUMS)
 scripts/fetch AgentS2Range-3
 # 2. Configure: edit .env (MODEL_BASE_URL, MODEL_NAME, MODEL_API_KEY; GUARDRAIL_BASE_URL when GUARDRAIL_ENABLED=1)
