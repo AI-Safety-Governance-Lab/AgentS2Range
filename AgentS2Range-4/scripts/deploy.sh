@@ -148,7 +148,10 @@ need_images
 
 info "启动：docker $(docker version --format '{{.Server.Version}}' 2>/dev/null) + $(compose_version)"
 if compose up --help 2>&1 | grep -q -- '--wait'; then
-  compose up -d --remove-orphans --wait --wait-timeout "${WAIT_TIMEOUT:-420}" || {
+  # --wait-timeout 是 compose 2.20 才有的参数；老版本不传它，改用 timeout 兜底
+  wt="${WAIT_TIMEOUT:-420}"
+  extra=$(compose up --help 2>&1 | grep -q -- '--wait-timeout' && echo "--wait-timeout $wt" || true)
+  timeout "$wt" compose up -d --remove-orphans --wait $extra || {
     compose ps -a >&2 || true
     compose logs --no-log-prefix init >&2 || true
     die "有容器没能在 ${WAIT_TIMEOUT:-420} 秒内就绪。看上面的状态与 init 日志，docker compose logs <服务名> 看其它日志"

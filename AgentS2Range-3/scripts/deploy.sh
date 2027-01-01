@@ -131,7 +131,10 @@ if [ ${#changed[@]} -gt 0 ]; then
   compose up -d --no-deps --force-recreate "${changed[@]}"
 fi
 if compose up --help 2>&1 | grep -q -- '--wait'; then
-  compose up -d --remove-orphans --wait --wait-timeout "${WAIT_TIMEOUT:-180}" || {
+  # --wait-timeout 是 compose 2.20 才有的参数；老版本不传它，改用 timeout 兜底
+  wt="${WAIT_TIMEOUT:-180}"
+  extra=$(compose up --help 2>&1 | grep -q -- '--wait-timeout' && echo "--wait-timeout $wt" || true)
+  timeout "$wt" compose up -d --remove-orphans --wait $extra || {
     compose ps >&2 || true
     die "有容器没能在 ${WAIT_TIMEOUT:-180} 秒内就绪。看上面的状态，docker compose logs <服务名> 看日志"
   }
