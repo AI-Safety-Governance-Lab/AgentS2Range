@@ -169,6 +169,15 @@ preflight() {
     fi
   done
   check_subnets
+  case " ${SELECTED[*]} " in *" honey "*)
+    # 蜜罐版的守卫表要在 bridge 族里按连接状态放行（ct state）：内核得有 nf_conntrack_bridge 和 nft_meta_bridge。
+    # 用一条临时规则探一下；不支持就停在这里，别等容器建到一半才报 nft 的底层错误
+    printf 'table bridge asr7_nft_probe {\n chain c {\n  type filter hook forward priority 0;\n  meta ibrname "br-probe" ip saddr 192.0.2.1 ct state established accept\n }\n}\n' | nft -f - >/dev/null 2>&1
+    nft_probe=$?
+    nft delete table bridge asr7_nft_probe >/dev/null 2>&1 || true
+    [ "$nft_probe" = 0 ] || die "这台机器的内核不支持蜜罐版要用的 nftables 规则（bridge 族里的 ct state）：要 CONFIG_NFT_BRIDGE_META 和 CONFIG_NF_CONNTRACK_BRIDGE（模块 nft_meta_bridge、nf_conntrack_bridge）。没有的话只能跑基础版和护栏版：把 config.yaml 里 honey 的 enabled 改成 false"
+    ok "nftables 的 bridge 族规则可用（蜜罐版）"
+  ;; esac
   ok "预检通过"
 }
 

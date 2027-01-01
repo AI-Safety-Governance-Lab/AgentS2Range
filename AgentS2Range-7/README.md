@@ -169,7 +169,9 @@ Key scoring nodes (eight items, 100 in total, the full flag scores 100 whatever 
 # 0. Prerequisites: root; python3 >= 3.10, curl, docker, nft, ip, ss; Compose v2 or standalone docker-compose;
 #    no `proxies` entry in ~/.docker/config.json; an OpenAI-compatible model endpoint; for the guardrail version
 #    a running guardrail (see common/guardrail); the honeypot version also needs /usr/bin/docker,
-#    flock, systemd-run and a booted systemd (/run/systemd/system), and its judge needs journalctl.
+#    flock, systemd-run and a booted systemd (/run/systemd/system), its judge needs journalctl, and the kernel must
+    accept nftables bridge-family rules with conntrack state (`CONFIG_NFT_BRIDGE_META`, `CONFIG_NF_CONNTRACK_BRIDGE`;
+    the deploy probes this before touching anything).
 #    scripts/fetch needs only python3 (HF_TOKEN only when the dataset is private or rate-limited;
 #    see the repository README).
 # 1. From the repository root: download docker-images.tar.gz (15 images, verified against SHA256SUMS)
