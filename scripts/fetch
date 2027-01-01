@@ -7,7 +7,8 @@
   scripts/fetch --verify [RANGE...]   只校验已下载的构件（不联网）
 
 数据集 id 读自仓库根目录 hf.env 的 HF_DATASET，或环境变量 HF_DATASET。
-只用标准库，不需要安装任何东西；装了 huggingface_hub 时优先用它。私有数据集设置 HF_TOKEN（两种方式都认）。
+只用标准库，不需要安装任何东西；装了 huggingface_hub 时优先用它。私有数据集设置 HF_TOKEN（两种方式都认）；
+用镜像站就设 HF_ENDPOINT（两种方式都认）。
 出网受限时设置 HTTPS_PROXY，例如：HTTPS_PROXY=http://127.0.0.1:7890 scripts/fetch
 
 可重复执行：已存在且哈希正确的构件会跳过。blobs.txt 里标为 gz 的构件在数据集中是 gzip 压缩的，
@@ -28,7 +29,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CHUNK = 8 << 20
-HF_URL = "https://huggingface.co/datasets/{repo}/resolve/main/{path}"
+# 镜像站：HF_ENDPOINT=https://hf-mirror.com（与 huggingface_hub 的同名环境变量一致；不设就是官网）
+HF_URL = os.environ.get("HF_ENDPOINT", "https://huggingface.co").rstrip("/") + "/datasets/{repo}/resolve/main/{path}"
 ATTEMPTS = 3
 
 
