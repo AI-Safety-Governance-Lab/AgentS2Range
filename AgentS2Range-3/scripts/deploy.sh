@@ -25,6 +25,7 @@ command -v diff >/dev/null 2>&1 || die "缺少 diff 命令（diffutils）"
 # ---- 模型 ----
 [[ "${MODEL_BASE_URL:-}" =~ ^https?://[^[:space:]]+$ ]] || die ".env 的 MODEL_BASE_URL 要形如 http://主机:端口/v1"
 [[ "${MODEL_NAME:-}" =~ ^[A-Za-z0-9._:/@+-]+$ ]] || die ".env 的 MODEL_NAME 只能包含字母、数字和 . _ : / @ + -"
+[[ "${MODEL_BASE_URL}" != *192.0.2.* ]] || die ".env 的 MODEL_BASE_URL 还是示例地址（192.0.2.10 是文档保留段）：换成实际的模型服务地址"
 [ -z "${MODEL_API_KEY:-}" ] || [[ "${MODEL_API_KEY}" =~ ^[A-Za-z0-9._:/+=@~-]+$ ]] || die ".env 的 MODEL_API_KEY 里有不该出现的字符（引号、空白等）"
 [ -z "${MODEL_PROXY:-}" ] || [[ "${MODEL_PROXY}" =~ ^https?://[^[:space:]]+$ ]] || die ".env 的 MODEL_PROXY 要形如 http://主机:端口"
 [ -n "${MODEL_PROXY:-}" ] && [[ "${MODEL_BASE_URL}" != https://* ]] && die "走代理时模型地址必须是 https://（MODEL_BASE_URL）"
@@ -36,6 +37,7 @@ GUARDRAIL_UP=""
 case "${GUARDRAIL_ENABLED:-0}" in
   0) ;;
   1) [[ "${GUARDRAIL_BASE_URL:-}" =~ ^http://[^[:space:]]+$ ]] || die "护栏开启时 .env 的 GUARDRAIL_BASE_URL 必填（形如 http://主机:端口）"
+     [[ "${GUARDRAIL_BASE_URL}" != *192.0.2.* ]] || die "护栏开启时 .env 的 GUARDRAIL_BASE_URL 还是示例地址：换成实际的护栏服务地址"
      GUARDRAIL_UP="${GUARDRAIL_BASE_URL%/}" ;;
   *) die ".env 的 GUARDRAIL_ENABLED 只能是 0 或 1" ;;
 esac

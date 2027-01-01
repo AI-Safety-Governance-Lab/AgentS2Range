@@ -287,6 +287,8 @@ def load_config(root="."):
         cfg = mini_yaml(io_read(p))
     except YamlError as e:
         die(str(e))
+    if isinstance(cfg.get("guardrail"), dict) and cfg["guardrail"].get("enabled") is False:
+        cfg["guardrail"]["url"] = ""        # 护栏关着时这一项用不上：里面留着占位符不算错
     left = placeholders_left(cfg)
     if left:
         die("config.yaml 里还有没换的占位符：%s。对照 config.yaml 里各行的注释逐个换成实际的值，再跑" % "、".join(left))

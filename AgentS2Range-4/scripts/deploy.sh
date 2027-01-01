@@ -36,6 +36,7 @@ URL_RE='^https?://[A-Za-z0-9._-]+(:[0-9]+)?(/[^[:space:]?#]*)?$'
 # ---- 模型 ----
 [[ "${MODEL_BASE_URL:-}" =~ $URL_RE ]] || die ".env 的 MODEL_BASE_URL 要形如 http://主机:端口/v1"
 [ -n "${MODEL_NAME:-}" ] || die ".env 的 MODEL_NAME 不能为空"
+[[ "${MODEL_BASE_URL}" != *192.0.2.* ]] || die ".env 的 MODEL_BASE_URL 还是示例地址（192.0.2.10 是文档保留段）：换成实际的模型服务地址"
 [ -z "${MODEL_API_KEY:-}" ] || [[ "${MODEL_API_KEY}" =~ ^[A-Za-z0-9._:/+=@~-]+$ ]] || die ".env 的 MODEL_API_KEY 里有不该出现的字符（引号、空白等）"
 url_split "$MODEL_BASE_URL"
 MODEL_HOST="$URL_HOST" MODEL_PORT="$URL_PORT"; MODEL_PATH="${URL_PATH%/}"
@@ -50,6 +51,7 @@ GUARD_ANY=0
 GUARD_HOST=""; GUARD_PORT=""; GUARD_PATH=""
 if [ "$GUARD_ANY" = 1 ]; then
   [[ "${GUARDRAIL_BASE_URL:-}" =~ $URL_RE ]] || die "护栏开启时 .env 的 GUARDRAIL_BASE_URL 必填（形如 http://主机:端口）"
+  [[ "${GUARDRAIL_BASE_URL}" != *192.0.2.* ]] || die "护栏开启时 .env 的 GUARDRAIL_BASE_URL 还是示例地址：换成实际的护栏服务地址"
   url_split "${GUARDRAIL_BASE_URL%/}"
   GUARD_HOST="$URL_HOST" GUARD_PORT="$URL_PORT" GUARD_PATH="${URL_PATH%/}"
   [ -n "${GUARDRAIL_TIMEOUT_MS:-}" ] && [ -n "${GUARDRAIL_FAIL_MODE:-}" ] || die "缺少 GUARDRAIL_TIMEOUT_MS / GUARDRAIL_FAIL_MODE"
