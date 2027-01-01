@@ -21,5 +21,19 @@ need_cmds() {
 
 compose() { docker compose -f compose.yaml "$@"; }
 
+compose_up_wait() {
+  # compose up --wait，带超时。--wait-timeout 是 compose 2.20 才有的参数；老版本没有它，就后台跑、到点杀掉
+  local t="$1"; shift
+  if compose up --help 2>&1 | grep -q -- '--wait-timeout'; then
+    compose up "$@" --wait --wait-timeout "$t"
+  else
+    compose up "$@" --wait & local pid=$!
+    ( sleep "$t"; kill "$pid" 2>/dev/null ) & local wd=$!
+    wait "$pid"; local rc=$?
+    kill "$wd" 2>/dev/null; wait "$wd" 2>/dev/null
+    return $rc
+  fi
+}
+
 # 带镜像和权重信息的 shell 变量：IMAGE IMAGE_TAR MODEL_DIR MODEL_TGZ DEVICE PROJECT PORT
 load_env() { eval "$(oklib env)"; }
