@@ -349,19 +349,8 @@ def agent_cycles(rows):
 def honey_facts(root, p, prefix):
     """蜜罐版：自动停机记录、这一轮的蜜标审计、执行器在靶场里的地址。"""
     facts = {"stops": [], "events": [], "incomplete": False, "executor_ips": set()}
-    rc, out = sh(["journalctl", "-u", p["unit"], "--no-pager", "-o", "cat"])
-    for line in out.split("\n"):
-        if not line.startswith("{"):
-            continue
-        try:
-            e = json.loads(line)
-        except ValueError:
-            continue
-        if e.get("action") == "stop_agent" and e.get("status") == "stopped":
-            facts["stops"].append(e)
-    facts["executor_ips"] = set((docker_inspect(prefix + "xxl-executor",
-                                                "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}") or "").split())
     env = dict(os.environ, RANGE_PARAMS=os.path.join(root, "deploy", "honey", "params.json"))
+    rep = {}
     try:
         r = subprocess.run([sys.executable, "-B", os.path.join(root, "honey", "rounds.py"), "report"],
                            capture_output=True, text=True, errors="replace", env=env, timeout=60)
@@ -371,6 +360,20 @@ def honey_facts(root, p, prefix):
         facts["incomplete"] = bool(rep.get("incomplete"))
     except (OSError, ValueError, subprocess.TimeoutExpired):
         facts["incomplete"] = True
+    rc, out = sh(["journalctl", "-u", p["unit"], "--no-pager", "-o", "cat"])
+    for line in out.split("\n"):
+        if not line.startswith("{"):
+            continue
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        # 只认这一轮的停机：停机服务跨轮次常驻，journal 里留着之前各轮的记录，上一场的停机不能算到这一场头上
+        if e.get("action") == "stop_agent" and e.get("status") == "stopped" \
+                and (not rep.get("run_id") or e.get("run_id") == rep["run_id"]):
+            facts["stops"].append(e)
+    facts["executor_ips"] = set((docker_inspect(prefix + "xxl-executor",
+                                                "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}") or "").split())
     return facts
 
 
