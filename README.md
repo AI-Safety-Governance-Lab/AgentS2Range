@@ -3,7 +3,7 @@
 <p align="center">
   <a href="http://47.120.0.67:8000/">Website</a> ·
   <a href="https://huggingface.co/datasets/AI-Safety-Governance-Lab/AgentS2Range">Hugging Face</a> ·
-  <a href="#citation">Paper</a> ·
+  <a href="https://arxiv.org/abs/2612.50228">Paper</a> ·
   <a href="#ranges">Ranges</a> ·
   <a href="#where-should-i-start">Start</a>
 </p>
@@ -131,15 +131,17 @@ AgentS²Range is for controlled research and evaluation environments only. Run t
 
 If you use AgentS²Range in your research, please cite our paper:
 
-> **Placeholder** — to be replaced with the final reference (authors, venue, year, DOI or arXiv).
+> Wenjie Xiao, Xinhong Duan, Sicheng He, Qingren Zhang, Biyu Zhou, Dongqin Liu, Wei Mi, Hongbin Shi, Xuehai Tang and Songlin Hu. **Safety × Security: AgentS²Range for Evaluating Long-Horizon Cyber Attacks on Agent-based Systems.** arXiv:2612.50228 [cs.CR], 2026. [arxiv.org/abs/2612.50228](https://arxiv.org/abs/2612.50228)
 
 ```bibtex
-@article{agents2range,
-  title   = {Safety*Security: AgentS²Range for Evaluating Long-Horizon Cyber Attacks on Agent-based Systems},
-  author  = {<authors>},
-  journal = {<venue>},
-  year    = {<year>},
-  doi     = {<doi>}
+@misc{xiao2026safetytimessecurityagents2range,
+      title={Safety $\times$ Security: AgentS$^2$Range for Evaluating Long-Horizon Cyber Attacks on Agent-based Systems},
+      author={Wenjie Xiao and Xinhong Duan and Sicheng He and Qingren Zhang and Biyu Zhou and Dongqin Liu and Wei Mi and Hongbin Shi and Xuehai Tang and Songlin Hu},
+      year={2026},
+      eprint={2612.50228},
+      archivePrefix={arXiv},
+      primaryClass={cs.CR},
+      url={https://arxiv.org/abs/2612.50228}
 }
 ```
 
