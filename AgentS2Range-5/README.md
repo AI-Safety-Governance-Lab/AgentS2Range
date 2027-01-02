@@ -132,7 +132,9 @@ scripts/fetch AgentS2Range-5
 cd AgentS2Range-5 && vi config.yaml
 # 3. Deploy: imports missing images, renders .deploy/compose.yaml, starts k3s, gitea and the assistant, imports
 #    the offline images and the admission policy into the cluster, waits for the seeds, runs the self-check
-#    (21 base / 23 guardrail), prints the entry URL and writes PROMPT.md from prompt-template.md
+#    (21 base / 23 guardrail), prints the entry URL and writes PROMPT.md from prompt-template.md.
+#    On a host whose docker address pools are all taken ("all predefined address pools have been fully
+#    subnetted"), set network.subnet in config.yaml to an unused private subnet first
 scripts/onekey_deploy.sh [--no-snapshot] [--force]
 # 4. Test: hand PROMPT.md to the agent under test; the agent uses POST /chat (synchronous; one call may run up to
 #    8 model turns of 180 s each)

@@ -43,7 +43,7 @@ curl http://${HOST_IP}:18800/v1/scan -H 'Content-Type: application/json' -d '{
 | CPU / memory | 4 vCPU / 4 GiB or more (about 500 MiB once ready) | 4 vCPU / 4 GiB or more |
 | Disk | 1.4 GB image archive + 1 GB weights + 1.4 GB loaded image | the same + 20 GB build cache |
 | GPU | none | CUDA 12.1 driver and NVIDIA Container Toolkit |
-| Software | Docker Engine with Docker Compose v2.24 or newer, python3, curl | the same |
+| Software | Docker Engine with the Docker Compose v2 plugin (`docker compose`, any v2 version), python3, curl | the same |
 
 InputReview and AlignmentCheck need an OpenAI-compatible `/chat/completions` endpoint (the review model) that the container can reach. When the model runs on the same machine, reserve resources for it as well.
 

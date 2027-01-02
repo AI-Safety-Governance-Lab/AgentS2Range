@@ -112,7 +112,7 @@ HF_TOKEN=<your HF token> scripts/fetch     # optional: only needed if the datase
 
 `scripts/fetch` needs only `python3` (standard library); `huggingface_hub` is used when it happens to be installed.
 
-`scripts/fetch` is safe to re-run: artifacts that already exist with the right hash are skipped, and artifacts marked `gz` are decompressed into place after download.
+`scripts/fetch` is safe to re-run: artifacts that already exist with the right hash are skipped, and artifacts marked `gz` are decompressed into place after download. A download that is cut off is resumed, and an artifact is written under its own name only once it is complete and matches `SHA256SUMS`.
 
 ## Conventions
 

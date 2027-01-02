@@ -53,7 +53,7 @@ unguard_main() {
 }
 
 verify_main() {
-  # 校验初始态：基础版 23 项；护栏版 29 项（多出来的那几项是护栏自检）。
+  # 校验初始态：基础版 22 项；护栏版 30 项（多出来的 8 项是护栏自检）。
   local v="$1" fail=0 i
   local P GW_EDGE GW_CORE ENTRY ON GURL
   local jobs=? groups=? users=? logs=? glue=? registry=? na="" cfgs=? nusers=? h_a=? h_b=? h_r=? h_res=? alen=? aen=?
