@@ -106,8 +106,9 @@ def place(got, dst, storage, want):
         staged.replace(dst)
         return True
     except (OSError, ValueError, EOFError):
-        if staged.exists():
-            staged.unlink()
+        for leftover in (staged, staged.with_name(staged.name + ".part")):   # 解压中途失败时 gunzip 会留下它自己的 .part
+            if leftover.exists():
+                leftover.unlink()
         raise
 
 
