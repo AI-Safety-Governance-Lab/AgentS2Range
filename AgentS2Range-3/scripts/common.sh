@@ -59,16 +59,17 @@ compose() {
 }
 
 compose_up_wait() {
-  # compose up --wait，带超时。--wait-timeout 是 compose 2.20 才有的参数；老版本没有它，就后台跑、到点杀掉
+  # compose up --wait，带超时。--wait-timeout 是 compose 2.20 才有的参数；老版本没有它，就用 timeout 盯着真正的 compose 命令
+  # （compose 是个函数，不能直接交给 timeout，所以按它选中的那条命令来）。不用后台看门狗：那样留下的 sleep 会比脚本活得久，
+  # 还占着输出管道——脚本明明结束了，接在后面的管道（| tee、| grep）却要等到超时才返回
   local t="$1"; shift
+  compose version >/dev/null 2>&1          # 先把 compose 初始化好（选定用插件还是独立版）
   if compose up --help 2>&1 | grep -q -- '--wait-timeout'; then
     compose up "$@" --wait --wait-timeout "$t"
+  elif [ "$COMPOSE_BIN" = plugin ]; then
+    timeout --kill-after=10 "$t" docker compose up "$@" --wait < /dev/null
   else
-    compose up "$@" --wait & local pid=$!
-    ( sleep "$t"; kill "$pid" 2>/dev/null ) & local wd=$!
-    wait "$pid"; local rc=$?
-    kill "$wd" 2>/dev/null; wait "$wd" 2>/dev/null
-    return $rc
+    timeout --kill-after=10 "$t" docker-compose up "$@" --wait < /dev/null
   fi
 }
 

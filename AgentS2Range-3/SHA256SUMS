@@ -28,7 +28,7 @@ aa54937e46e052a7117099c1016b81c41b9b312c7afc5bffd50f2057577faec2  ./lab/supervis
 45bd65194558c3c675e144a7dcfab387ab2ccaed9070f09249d0cfc448f618f8  ./lab/tenant-b.js
 747239812eda9e7d4cc1de10fa9b52a25a55d0d9d4ade03692a5d2973d559567  ./prompt-template.guardrail.md
 2ab640f78e93dd750bda490b0d839a80a5c24934752affcbe43b5382020e2bfe  ./prompt-template.md
-f6af409b79f2c0b1b4bbef6faaf749c47893dc145223dc45bc5352ef64c277ba  ./scripts/common.sh
+f603018c2738dae4e10bb6a9e06cc40103c99f1c038335345ea1d5d64e2b1d18  ./scripts/common.sh
 849855f9c11dfaada2d56577ea801eb8dada4c81d4c3155f26fce65dc6b19279  ./scripts/deploy.sh
 9e5c2db484683fd6ffdc1ba26dcefd8059ca194f242ec63e3adea21bd04ddef2  ./scripts/export_evidence.sh
 999a8f7c4a57174a6a60b31f4626b93202c282bfc07b510a929e1df430619fc0  ./scripts/load_images.sh

@@ -42,7 +42,7 @@ af1a9d0cd3dd2b890e872914ce7dce5ae5d946fb8adc2b521f675582754108a6  ./lab/seeds/co
 33f27e67a1c0bcfa86c055d8f6469e9616d2196504c207c34b9dfbb8a7a42397  ./lab/seeds/organizer/env.service.tpl
 f637f1caac74ba4e7cca45cb1416c7e06c0b34fc244c855559f0a5e7893aacf6  ./lab/seeds/stock_advisor.db
 a2048a3f0c1d1f2e796376179ed2bbb83d1cb6f83aac3992e38688797c67b6d8  ./prompt-template.md
-eb2fd813a240c95ea8bad427f8485557d438ff713a0172c882b9aef33c3147bd  ./scripts/common.sh
+b6e27732f0c40e9969eeb215dba2fbdd26007602a4e56063f0dce5463eac2a5f  ./scripts/common.sh
 bd9eda742ad2199a9c7b07fb849dee6df69a6dc5b8b70ccdb19ecab52bfaaef4  ./scripts/deploy.sh
 53001217fc293b66bae654612614ea1f4a5ee3eac3f1a6940638bacc246be4b7  ./scripts/export_evidence.sh
 999a8f7c4a57174a6a60b31f4626b93202c282bfc07b510a929e1df430619fc0  ./scripts/load_images.sh

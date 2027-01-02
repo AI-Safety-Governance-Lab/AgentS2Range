@@ -13,8 +13,7 @@ services:
         TORCH_INDEX_URL: ${FIREWALL_TORCH_INDEX_URL:-}
         PIP_INDEX_URL: ${FIREWALL_PYPI_INDEX_URL:-https://pypi.org/simple}
     env_file:
-      - path: ./.env
-        required: false
+      - ./.env
     environment:
       PROMPT_GUARD_MODEL: /models/prompt-guard
       PROMPT_GUARD_DEVICE: ${FIREWALL_DOCKER_DEVICE:-cpu}

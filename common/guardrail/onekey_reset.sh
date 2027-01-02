@@ -7,6 +7,7 @@
 # ============================================================================
 . ./onekey_common.sh
 need_cmds docker
+ensure_env
 compose down --remove-orphans >/dev/null 2>&1 || true
 say "容器已停掉，重新部署"
 exec ./onekey_deploy.sh

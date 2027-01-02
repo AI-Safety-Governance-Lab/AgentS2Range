@@ -6,6 +6,7 @@
 # ============================================================================
 . ./onekey_common.sh
 need_cmds docker
+ensure_env
 if compose ps -q api 2>/dev/null | grep -q .; then
   compose down --remove-orphans || die "docker compose down 没成"
   ok "容器和网络已删除"

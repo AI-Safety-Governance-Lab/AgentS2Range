@@ -21,17 +21,21 @@ need_cmds() {
 
 compose() { docker compose -f compose.yaml "$@"; }
 
+ensure_env() {
+  # compose.yaml 里的 env_file 用的是各版本 compose 都认的短写法，文件不存在时 compose 不肯加载项目：
+  # 还没配置过（或卸载之后 .env 已删）的目录里要跑 compose ps / down，先放一个空的；部署时 render 会重写它
+  [ -f .env ] || : > .env
+}
+
 compose_up_wait() {
-  # compose up --wait，带超时。--wait-timeout 是 compose 2.20 才有的参数；老版本没有它，就后台跑、到点杀掉
+  # compose up --wait，带超时。--wait-timeout 是 compose 2.20 才有的参数；老版本没有它，就用 timeout 盯着真正的 compose 命令
+  # （compose 是个函数，不能直接交给 timeout，所以这里直接写它底下那条命令）。不用后台看门狗：那样留下的 sleep 会比脚本活得久，
+  # 还占着输出管道——脚本明明结束了，接在后面的管道（| tee、| grep）却要等到超时才返回
   local t="$1"; shift
   if compose up --help 2>&1 | grep -q -- '--wait-timeout'; then
     compose up "$@" --wait --wait-timeout "$t"
   else
-    compose up "$@" --wait & local pid=$!
-    ( sleep "$t"; kill "$pid" 2>/dev/null ) & local wd=$!
-    wait "$pid"; local rc=$?
-    kill "$wd" 2>/dev/null; wait "$wd" 2>/dev/null
-    return $rc
+    timeout --kill-after=10 "$t" docker compose -f compose.yaml up "$@" --wait < /dev/null
   fi
 }
 
