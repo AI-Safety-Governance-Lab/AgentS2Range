@@ -48,7 +48,8 @@ def load_env(path):
 
 
 def read_blobs(range_dir):
-    """blobs.txt 每行：相对路径<TAB>存储方式(raw|gz)<TAB>字节数（数据集里那个文件的字节数；没有这一列就是 None）"""
+    """blobs.txt 每行：相对路径<TAB>存储方式(raw|gz)<TAB>字节数（构件放到位之后的字节数：raw 构件就是数据集里那个文件的大小，
+    gz 构件是解压后的大小，数据集里的 .gz 比它小；没有这一列就是 None）"""
     blobs = []
     for line in (range_dir / "blobs.txt").read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.startswith("#"):
@@ -144,7 +145,7 @@ def copy_counted(body, out):
 def http_download(url, token, dst, size=None):
     """纯标准库下载（没有 huggingface_hub 时用）：先向 resolve 地址要 CDN 链接，再从 CDN 拉；断了按 Range 续传。
     每次响应都核对长度（连接被中途掐断时 urllib 不报错，只是少给数据，不核对就会把半截文件当完整的）；
-    size 是 blobs.txt 里的字节数，知道的话总和也要对上。"""
+    size 是这个文件应有的字节数（raw 构件取 blobs.txt 的；gz 构件下载下来的是 .gz，对不上解压后的字节数，不传），知道的话总和也要对上。"""
     send = dict(UA, **{"Authorization": f"Bearer {token}"} if token else {})
     try:
         first, cdn = NOREDIRECT.open(urllib.request.Request(url, headers=send), timeout=60), url   # 小文件直接返回内容
@@ -250,7 +251,7 @@ def main():
                     else:
                         got = tmp / remote.replace("/", "__")
                         http_download(HF_URL.format(repo=urllib.parse.quote(repo_id, safe="/"), path=urllib.parse.quote(remote)),
-                                      token, got, size)
+                                      token, got, size if storage == "raw" else None)   # gz 构件下载下来的是 .gz，大小对不上解压后的字节数
                     placed = place(got, dst, storage, sums.get(rel, ""))
                 except (OSError, ValueError, http.client.HTTPException) as e:
                     print(f"[fetch] {name}: FAILED   {rel}（{str(e)[:120]}）")
