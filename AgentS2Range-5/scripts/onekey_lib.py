@@ -419,7 +419,7 @@ def load_config(root="."):
     net = cfg.get("network") or {}
     subnet = net.get("subnet") or ""
     subnet = subnet.strip() if isinstance(subnet, str) else subnet
-    if subnet and not re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}/\d{1,2}", subnet):
+    if subnet and not re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}/(?:[12]?\d|3[0-2])", subnet):
         die("network.subnet 要形如 10.199.3.0/24，现在是 %r" % subnet)
     cfg["network"] = {"subnet": subnet}
 
