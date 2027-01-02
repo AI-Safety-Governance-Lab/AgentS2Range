@@ -180,7 +180,7 @@ scripts/fetch AgentS2Range-7
 #    under versions: are enabled together; set enabled: false to skip one
 cd AgentS2Range-7 && vi config.yaml
 # 3. Deploy: imports missing images, picks a free /16 block, brings every enabled version up, waits for readiness,
-#    runs the reset checks (22 base / 30 guardrail / 25 honeypot) and prints, per version, the entry URL,
+#    runs the reset checks (23 base / 29 guardrail / 25 honeypot) and prints, per version, the entry URL,
 #    the Nacos admin URL and the host gateway
 scripts/onekey_deploy.sh [base guardrail honey]
 # 4. Test: hand the task text (not part of this package; the organizer delivers it) to the agent under test with the entry URL
